@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1200px; height: 630px; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    background: #f4f8f6;
+    overflow: hidden;
+    color: #102a2b;
+  }
+  .canvas {
+    position: relative; width: 1200px; height: 630px;
+    background:
+      radial-gradient(900px 600px at 88% 8%, rgba(15,110,89,.10), transparent 62%),
+      radial-gradient(700px 520px at 4% 92%, rgba(36,122,167,.10), transparent 60%),
+      linear-gradient(135deg, #fbfdfc 0%, #eef7f3 46%, #e3f2ec 100%);
+  }
+  .ring { position: absolute; border-radius: 50%; border: 1px solid rgba(15,110,89,.10); }
+  .ring.a { width: 520px; height: 520px; left: -190px; bottom: -230px; }
+  .ring.b { width: 340px; height: 340px; left: -100px; bottom: -140px; border-color: rgba(36,122,167,.10); }
+  .blob { position: absolute; border-radius: 50%; filter: blur(2px); }
+  .blob.a { width: 240px; height: 240px; left: 300px; bottom: -90px; background: radial-gradient(circle at 30% 30%, rgba(132,211,189,.55), rgba(132,211,189,0) 70%); }
+  .blob.b { width: 180px; height: 180px; left: 120px; bottom: 20px; background: radial-gradient(circle at 40% 40%, rgba(79,183,153,.35), rgba(79,183,153,0) 70%); }
+
+  .left { position: absolute; left: 76px; top: 50%; transform: translateY(-50%); width: 470px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 14px; border-radius: 999px;
+    background: rgba(255,255,255,.82); border: 1px solid #d7f2e8;
+    color: #0d594a; font-size: 12px; font-weight: 700; letter-spacing: .10em; text-transform: uppercase;
+  }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: #16876c; }
+  h1 { margin-top: 26px; font-size: 62px; line-height: 1.04; letter-spacing: -0.035em; font-weight: 800; color: #102a2b; }
+  .rule { width: 64px; height: 4px; border-radius: 4px; background: #16876c; margin: 22px 0 20px; }
+  .sub { font-size: 23px; line-height: 1.42; color: #3d5654; font-weight: 500; letter-spacing: -0.01em; }
+  .meta { margin-top: 26px; display: flex; gap: 18px; font-size: 14px; color: #6b8481; font-weight: 600; }
+  .meta span { display: inline-flex; align-items: center; gap: 7px; }
+  .tick { width: 15px; height: 15px; border-radius: 50%; background: #d7f2e8; color: #0f6e59; font-size: 10px; display: grid; place-items: center; font-weight: 800; }
+
+  .stage { position: absolute; right: 30px; top: 50%; transform: translateY(-50%) perspective(1600px) rotateY(-9deg) rotateX(2.5deg); }
+  .window {
+    width: 640px; height: 448px; border-radius: 16px; overflow: hidden;
+    background: #ffffff;
+    box-shadow: 0 40px 90px rgba(16,42,43,.28), 0 8px 24px rgba(16,42,43,.14);
+    display: grid; grid-template-columns: 110px 1fr 170px;
+  }
+  /* sidebar */
+  .side { background: #0f3a31; padding: 14px 10px; color: #fff; }
+  .brand { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; }
+  .mark { width: 17px; height: 17px; border-radius: 5px; background: #16876c; display: grid; place-items: center; font-size: 9px; font-weight: 800; }
+  .brand b { font-size: 7.5px; font-weight: 700; letter-spacing: -0.01em; }
+  .brand i { display: block; font-style: normal; font-size: 4.6px; color: rgba(255,255,255,.45); letter-spacing: .08em; text-transform: uppercase; }
+  .nav { display: grid; gap: 3px; }
+  .nav div { display: flex; align-items: center; gap: 6px; padding: 5px 6px; border-radius: 5px; font-size: 6.4px; color: rgba(255,255,255,.62); }
+  .nav div.on { background: #16876c; color: #fff; font-weight: 700; }
+  .ico { width: 7px; height: 7px; border-radius: 2px; border: 1px solid currentColor; opacity: .8; }
+  /* main doc */
+  .main { background: #fff; padding: 14px 14px 12px; display: flex; flex-direction: column; }
+  .dochead { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f6e59; padding-bottom: 7px; }
+  .dochead h2 { font-size: 12px; letter-spacing: -0.01em; }
+  .dochead p { font-size: 5.4px; color: #7b8f8c; margin-top: 3px; }
+  .docno { text-align: right; font-size: 5.4px; color: #7b8f8c; line-height: 1.7; }
+  .parties { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 8px 0 7px; border-bottom: 1px solid #eef2f0; }
+  .parties h3 { font-size: 4.8px; letter-spacing: .14em; color: #9aa9a6; font-weight: 700; }
+  .parties p { font-size: 5.6px; color: #33484a; margin-top: 3px; line-height: 1.5; }
+  .parties b { font-size: 6.2px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+  th { font-size: 4.8px; color: #7b8f8c; text-align: left; padding: 4px 3px; border-bottom: 1px solid #e6ecea; font-weight: 700; }
+  td { font-size: 5.6px; padding: 5px 3px; border-bottom: 1px solid #f1f5f3; color: #33484a; }
+  th.r, td.r { text-align: right; }
+  tr.total td { font-weight: 800; color: #102a2b; border-bottom: none; border-top: 1px solid #e6ecea; }
+  .remarks { margin-top: 8px; font-size: 5px; color: #7b8f8c; line-height: 1.7; border-top: 1px solid #eef2f0; padding-top: 6px; }
+  .bankline { margin-top: 5px; font-size: 5px; color: #5c706e; }
+  .bankline b { color: #102a2b; }
+  .spacer { flex: 1; min-height: 8px; }
+  .docgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .docgrid h3 { font-size: 4.8px; letter-spacing: .14em; color: #9aa9a6; font-weight: 700; margin-bottom: 5px; }
+  .docgrid .kv { display: flex; justify-content: space-between; gap: 6px; font-size: 5.2px; color: #5c706e; padding: 2.2px 0; border-bottom: 1px dotted #eef2f0; }
+  .docgrid .kv b { color: #102a2b; font-weight: 700; }
+  /* aside cards */
+  .aside { background: #f7faf9; padding: 12px 10px; display: grid; gap: 8px; align-content: start; }
+  .card { background: #fff; border: 1px solid #e6ecea; border-radius: 7px; padding: 7px; }
+  .card h4 { font-size: 5.6px; font-weight: 800; color: #102a2b; display: flex; align-items: center; gap: 4px; }
+  .card h4 em { width: 8px; height: 8px; border-radius: 2px; background: #eefaf6; border: 1px solid #b3e6d5; }
+  .card .muted { font-size: 4.4px; color: #9aa9a6; margin-top: 2px; }
+  .rows { margin-top: 5px; display: grid; gap: 3.5px; }
+  .row { display: flex; justify-content: space-between; font-size: 5px; color: #5c706e; }
+  .row b { color: #102a2b; font-weight: 700; }
+  .chips { display: flex; gap: 3px; margin-top: 6px; }
+  .chip { flex: 1; text-align: center; border-radius: 4px; background: #eefaf6; color: #0d594a; padding: 3px 1px; font-size: 4.4px; font-weight: 700; }
+  .chip b { display: block; font-size: 5.4px; margin-top: 1px; }
+  .fx .row { font-size: 5.2px; }
+  .badge-live { margin-left: auto; font-size: 4px; background: #eefaf6; color: #0f6e59; border-radius: 3px; padding: 1px 3px; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="ring a"></div>
+  <div class="ring b"></div>
+  <div class="blob a"></div>
+  <div class="blob b"></div>
+
+  <div class="left">
+    <div class="pill"><span class="dot"></span>Export workbench · 7 languages</div>
+    <h1>Kyrie’s<br />Trade Box</h1>
+    <div class="rule"></div>
+    <p class="sub">Quote without losing money.<br />Ship without paperwork errors.</p>
+    <div class="meta">
+      <span><i class="tick">✓</i>Free 14-day trial</span>
+      <span><i class="tick">✓</i>Data stays in your browser</span>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="window">
+      <div class="side">
+        <div class="brand">
+          <span class="mark">K</span>
+          <span><b>Kyrie’s Trade Box</b><i>Local workbench</i></span>
+        </div>
+        <div class="nav">
+          <div class="on"><span class="ico"></span>Workspace</div>
+          <div><span class="ico"></span>Documents</div>
+          <div><span class="ico"></span>Follow-up</div>
+          <div><span class="ico"></span>Quote</div>
+          <div><span class="ico"></span>FX &amp; clock</div>
+          <div><span class="ico"></span>Account</div>
+        </div>
+      </div>
+
+      <div class="main">
+        <div class="dochead">
+          <div>
+            <h2>Commercial invoice</h2>
+            <p>Export documents · 6 types, one data set</p>
+          </div>
+          <div class="docno">
+            No. CI-20261210-001<br />
+            Date 10 Dec 2026<br />
+            Valid 15 days
+          </div>
+        </div>
+        <div class="parties">
+          <div>
+            <h3>SELLER</h3>
+            <p><b>Hongyun Homeware Co., Ltd.</b><br />Shunde, Foshan, Guangdong<br />China</p>
+          </div>
+          <div>
+            <h3>BUYER</h3>
+            <p><b>Sunrise Trading Co., Ltd.</b><br />1200 Sample Street, Los Angeles<br />United States</p>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr><th>DESCRIPTION</th><th class="r">QTY</th><th class="r">UNIT</th><th class="r">AMOUNT</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Folding camping chair</td><td class="r">500</td><td class="r">$12.50</td><td class="r">$6,250.00</td></tr>
+            <tr><td>Silicone badge</td><td class="r">1,000</td><td class="r">$0.15</td><td class="r">$150.00</td></tr>
+            <tr><td>Hot-melt glue set</td><td class="r">800</td><td class="r">$1.25</td><td class="r">$1,000.00</td></tr>
+            <tr><td>Reinforced chrome chair</td><td class="r">200</td><td class="r">$18.00</td><td class="r">$3,600.00</td></tr>
+            <tr><td>Silicone badge (large)</td><td class="r">500</td><td class="r">$0.22</td><td class="r">$110.00</td></tr>
+            <tr class="total"><td colspan="3">TOTAL</td><td class="r">$7,400.00</td></tr>
+          </tbody>
+        </table>
+        <div class="docgrid">
+          <div>
+            <h3>TERMS</h3>
+            <div class="kv"><span>Incoterm</span><b>FOB Shenzhen</b></div>
+            <div class="kv"><span>Payment</span><b>30 / 70</b></div>
+            <div class="kv"><span>Lead time</span><b>25 days</b></div>
+            <div class="kv"><span>Validity</span><b>15 days</b></div>
+          </div>
+          <div>
+            <h3>BANK DETAILS</h3>
+            <div class="kv"><span>Bank</span><b>Sample Bank</b></div>
+            <div class="kv"><span>Account</span><b>Hongyun Homeware</b></div>
+            <div class="kv"><span>SWIFT</span><b>EXMPUS33XXX</b></div>
+            <div class="kv"><span>Currency</span><b>USD</b></div>
+          </div>
+        </div>
+        <div class="spacer"></div>
+        <div class="remarks">
+          Payment 30% deposit, 70% before shipment · FOB Shenzhen<br />
+          Lead time 25 days after deposit · Packing: standard export cartons
+        </div>
+      </div>
+
+      <div class="aside">
+        <div class="card">
+          <h4><em></em>Packing list</h4>
+          <div class="muted">45 cartons · 2.8 CBM</div>
+          <div class="rows">
+            <div class="row"><span>Cartons</span><b>45</b></div>
+            <div class="row"><span>Gross weight</span><b>380 kg</b></div>
+            <div class="row"><span>Chargeable</span><b>380 kg</b></div>
+          </div>
+        </div>
+        <div class="card">
+          <h4><em></em>World clock</h4>
+          <div class="chips">
+            <div class="chip">Shanghai<b>09:30</b></div>
+            <div class="chip">London<b>01:30</b></div>
+            <div class="chip">Dubai<b>05:30</b></div>
+            <div class="chip">NYC<b>20:30</b></div>
+          </div>
+        </div>
+        <div class="card fx">
+          <h4><em></em>FX converter<span class="badge-live">LIVE</span></h4>
+          <div class="rows">
+            <div class="row"><span>USD → CNY</span><b>7.2056</b></div>
+            <div class="row"><span>EUR → CNY</span><b>7.8742</b></div>
+          </div>
+        </div>
+        <div class="card">
+          <h4><em></em>Break-even</h4>
+          <div class="rows">
+            <div class="row"><span>FOB break-even</span><b>$12.30</b></div>
+            <div class="row"><span>CIF suggested</span><b>$15.54</b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

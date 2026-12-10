@@ -96,3 +96,4 @@ gh api -X POST "repos/Kyriehao-beep/kyrie-foreign-trade-box/pages/builds"  # 4. 
 - 只推构建产物，`gh-pages` 不需要源码；换机器时重建 `/tmp/deploy-api.mjs` 即可（逻辑见脚本注释）。
 - 子路径部署，`vite.config.ts` 的 `base` 与 `public/404.html` 的 `pathSegmentsToKeep` 必须都是 1 层。
 - `index.html` 里的 `og:url` / `og:image` 是绝对地址，换域名时要同步改。
+- 分享缩略图源文件在 `docs/brand/og.html`（1200×630 版式，Chrome 截图 2 倍出 2400×1260），改完覆盖 `public/og.png` 重新构建即可。
