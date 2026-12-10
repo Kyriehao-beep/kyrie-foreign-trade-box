@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { HomePage } from './HomePage'
-import { PLANS, PRICING_SUMMARY } from '../features/membership/staticConfig'
+import { PLANS } from '../features/membership/staticConfig'
+import { translate } from '../i18n/store'
 
 it('states where the business data is kept instead of promising vague privacy', () => {
   render(<MemoryRouter><HomePage /></MemoryRouter>)
@@ -15,10 +16,10 @@ it('quotes the same prices everywhere as the single source of truth', () => {
   for (const plan of PLANS) {
     expect(screen.getByText(`¥${plan.amountCny}`)).toBeInTheDocument()
   }
-  expect(screen.getAllByText(PRICING_SUMMARY.trial, { exact: false }).length).toBeGreaterThan(0)
+  expect(screen.getAllByText(translate('zh', 'pricing.trial'), { exact: false }).length).toBeGreaterThan(0)
   // 买断范围必须讲清楚，不能承诺未来所有功能永久免费。
-  expect(screen.getAllByText(PRICING_SUMMARY.lifetimeScope, { exact: false }).length).toBeGreaterThan(0)
-  expect(screen.getAllByText(PRICING_SUMMARY.lifetimeExcludes, { exact: false }).length).toBeGreaterThan(0)
+  expect(screen.getAllByText(translate('zh', 'pricing.lifetimeScope'), { exact: false }).length).toBeGreaterThan(0)
+  expect(screen.getAllByText(translate('zh', 'pricing.lifetimeExcludes'), { exact: false }).length).toBeGreaterThan(0)
   expect(screen.queryByText(/永久免费/)).not.toBeInTheDocument()
   expect(screen.queryByText(/未来所有工具/)).not.toBeInTheDocument()
 })

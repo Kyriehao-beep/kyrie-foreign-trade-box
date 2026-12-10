@@ -1,3 +1,4 @@
+import { getLocale, translate } from '../i18n/store'
 // 后端 API 客户端（零依赖）。
 // 后端态由构建注入的 VITE_API_BASE 决定：有值 → 走 Cloudflare Worker 后端；
 // 无值 → 前端退回本地 localStorage 模式（SPA 照常可用，Worker 上线后启用后端校验）。
@@ -94,7 +95,7 @@ export interface ApiOptions {
 export async function apiFetch<T = unknown>(path: string, options: ApiOptions = {}): Promise<T> {
   const base = getApiBase()
   if (!base) {
-    const err = new Error('后端未启用') as ApiError
+    const err = new Error(translate(getLocale(), 'err.backendOff')) as ApiError
     err.code = 'no_backend'
     err.status = 0
     throw err
@@ -117,7 +118,7 @@ export async function apiFetch<T = unknown>(path: string, options: ApiOptions = 
   }
   if (!res.ok) {
     const obj = (data ?? {}) as { error?: string; message?: string }
-    const err = new Error(obj.message || `请求失败（${res.status}）`) as ApiError
+    const err = new Error(obj.message || translate(getLocale(), 'err.requestFailed', { status: res.status })) as ApiError
     err.code = obj.error || 'error'
     err.status = res.status
     throw err

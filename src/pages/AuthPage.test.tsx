@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { MembershipProvider } from '../features/membership/MembershipContext'
 import type { MembershipApi } from '../features/membership/types'
-import { PRICING_SUMMARY, WECHAT_ID } from '../features/membership/staticConfig'
+import { TRIAL_DAYS, WECHAT_ID } from '../features/membership/staticConfig'
+import { translate } from '../i18n/store'
 import { AuthPage } from './AuthPage'
 
 afterEach(() => vi.restoreAllMocks())
@@ -37,7 +38,7 @@ it('registers with a contact field and explains the server trial', async () => {
   await userEvent.click(screen.getByRole('button', { name: '注册并开始试用' }))
 
   expect(membershipApi.register).toHaveBeenCalledWith({ username: 'kyrie_user', password: 'password88', contact: 'wx-kyrie' })
-  expect(await screen.findByText(`注册成功，${PRICING_SUMMARY.trialDays} 天完整试用已开启`)).toBeInTheDocument()
+  expect(await screen.findByText(translate('zh', 'auth.registerSuccess', { days: TRIAL_DAYS }))).toBeInTheDocument()
 })
 
 it('switches to login without asking for contact information', async () => {

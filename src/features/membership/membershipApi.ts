@@ -1,6 +1,7 @@
 import type { MembershipApi, MembershipSnapshot, PaymentOrder, PlanId, PlanSummary, UserSummary } from './types'
 import { ADMIN_STORAGE_KEY, PLANS, TRIAL_DAYS, planDurationDays } from './staticConfig'
 import { verifyCode, hashPassword } from './codes'
+import { getLocale, translate } from '../../i18n/store'
 
 const STORAGE_KEY = 'ktb_static_v1'
 
@@ -136,8 +137,8 @@ export const membershipApi: MembershipApi = {
   },
   async login(input) {
     const state = load()
-    if (!state.account) throw new Error('账号不存在，请先注册')
-    if (state.account.passwordHash !== hashPassword(input.password)) throw new Error('用户名或密码错误')
+    if (!state.account) throw new Error(translate(getLocale(), 'err.noAccount'))
+    if (state.account.passwordHash !== hashPassword(input.password)) throw new Error(translate(getLocale(), 'err.badCredentials'))
     return snapshot(state)
   },
   async logout() {
@@ -147,8 +148,8 @@ export const membershipApi: MembershipApi = {
   },
   async changePassword(input) {
     const state = load()
-    if (!state.account) throw new Error('请先登录')
-    if (state.account.passwordHash !== hashPassword(input.currentPassword)) throw new Error('当前密码错误')
+    if (!state.account) throw new Error(translate(getLocale(), 'err.loginFirst'))
+    if (state.account.passwordHash !== hashPassword(input.currentPassword)) throw new Error(translate(getLocale(), 'err.wrongCurrentPassword'))
     state.account.passwordHash = hashPassword(input.newPassword)
     save(state)
     return snapshot(state)
@@ -159,7 +160,7 @@ export const membershipApi: MembershipApi = {
   async createOrder(input) {
     const state = load()
     const plan = PLANS.find((p) => p.id === input.plan)
-    if (!plan) throw new Error('方案不存在')
+    if (!plan) throw new Error(translate(getLocale(), 'err.planMissing'))
     const order: PaymentOrder = {
       orderId:
         'KTB-' +
@@ -185,7 +186,7 @@ export const membershipApi: MembershipApi = {
   async claimOrder(orderId, input) {
     const state = load()
     const order = (state.orders ?? []).find((o) => o.orderId === orderId)
-    if (!order) throw new Error('订单不存在')
+    if (!order) throw new Error(translate(getLocale(), 'err.orderMissing'))
     order.status = 'pending_review'
     order.paymentMethod = input.paymentMethod
     order.payerHint = input.payerHint
@@ -202,7 +203,7 @@ export const membershipApi: MembershipApi = {
 // 解锁码兑换（前端离线校验）
 export async function redeemCode(raw: string): Promise<{ plan: PlanId }> {
   const result = verifyCode(raw)
-  if (!result) throw new Error('解锁码无效，请检查后重试')
+  if (!result) throw new Error(translate(getLocale(), 'err.badUnlockCode'))
   const state = load()
   if (!state.firstVisit) state.firstVisit = new Date().toISOString()
   const durationDays = planDurationDays(result.plan)

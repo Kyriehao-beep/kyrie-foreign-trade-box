@@ -83,3 +83,16 @@ textarea {
     linear-gradient(to bottom, rgba(16, 42, 43, 0.04) 1px, transparent 1px);
   background-size: 44px 44px;
 }
+
+/* ---------- RTL（阿拉伯语）---------- */
+/* 布局方向已改用逻辑属性（start/end、border-s），这里只补字体与数字方向。 */
+[dir="rtl"] {
+  font-family: "Geeza Pro", "Noto Naskh Arabic", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+/* 金额、数量等数字保持从左到右阅读，避免在 RTL 段落里被重排 */
+[dir="rtl"] .num,
+[dir="rtl"] .tabular-nums {
+  direction: ltr;
+  unicode-bidi: isolate;
+}

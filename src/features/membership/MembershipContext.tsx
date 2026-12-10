@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { getMembershipApi } from './apiSelector'
 import type { MembershipApi, MembershipSnapshot, PaymentOrder, PlanId, PlanSummary } from './types'
+import { getLocale, translate } from '../../i18n/store'
 
 const anonymousSnapshot: MembershipSnapshot = {
   user: null,
@@ -41,7 +42,7 @@ export function MembershipProvider({ children, api = getMembershipApi() }: { chi
     } catch {
       if (currentRequest === requestId.current) {
         setSnapshot({ ...anonymousSnapshot, entitlement: { ...anonymousSnapshot.entitlement, phase: 'unavailable' } })
-        setError('暂时无法验证会员状态，请检查网络后重试')
+        setError(translate(getLocale(), 'err.verify'))
       }
     } finally {
       if (currentRequest === requestId.current) setLoading(false)

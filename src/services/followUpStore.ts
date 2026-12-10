@@ -3,15 +3,15 @@
 // 跟单记录与单据制作共用同一份买方信息，实现「做单即建档、建档即能回做单」。
 
 import type { DocumentDraft, DocumentType, LineItem, Party } from '../domain/documents'
+import { getLocale, translate } from '../i18n/store'
 
 export type FollowUpStage = 'inquiry' | 'quoted' | 'ordered' | 'shipped' | 'paid'
 
-export const STAGE_LABELS: Record<FollowUpStage, string> = {
-  inquiry: '洽谈',
-  quoted: '已报价',
-  ordered: '已下单',
-  shipped: '出货',
-  paid: '收款',
+type T = (key: string, vars?: Record<string, string | number>) => string
+
+/** 阶段名（按当前界面语言）。 */
+export function stageLabel(stage: FollowUpStage, t: T): string {
+  return t(`fu.stage.${stage}`)
 }
 
 export const STAGE_ORDER: FollowUpStage[] = ['inquiry', 'quoted', 'ordered', 'shipped', 'paid']
@@ -27,7 +27,9 @@ export const STAGE_STYLES: Record<FollowUpStage, string> = {
 // —— 优先级（重要程度）：红 / 橙 / 绿 ——
 export type FollowUpPriority = 'high' | 'medium' | 'low'
 export const PRIORITY_ORDER: FollowUpPriority[] = ['high', 'medium', 'low']
-export const PRIORITY_LABELS: Record<FollowUpPriority, string> = { high: '高', medium: '中', low: '低' }
+export function priorityLabel(priority: FollowUpPriority, t: T): string {
+  return t(`fu.${priority}`)
+}
 export const PRIORITY_DOT: Record<FollowUpPriority, string> = { high: 'bg-red-500', medium: 'bg-amber-500', low: 'bg-emerald-500' }
 export const PRIORITY_STYLES: Record<FollowUpPriority, string> = {
   high: 'bg-red-100 text-red-700',
@@ -37,12 +39,9 @@ export const PRIORITY_STYLES: Record<FollowUpPriority, string> = {
 
 // —— 紧急度（按「下次跟进日期」自动推算）——
 export type Urgency = 'overdue' | 'today' | 'soon' | 'normal' | 'none'
-export const URGENCY_LABELS: Record<Urgency, string> = {
-  overdue: '已逾期',
-  today: '今天跟进',
-  soon: '即将到期',
-  normal: '跟进中',
-  none: '未排期',
+/** 紧急度名（按当前界面语言）。 */
+export function urgencyLabel(urgency: Urgency, t: T): string {
+  return t(`fu.urgency.${urgency}`)
 }
 export const URGENCY_STYLES: Record<Urgency, string> = {
   overdue: 'bg-red-100 text-red-700',
@@ -73,48 +72,25 @@ export interface FollowUpActivity {
 }
 
 // —— 业务员跟进剧本（按阶段给出建议动作 / 间隔 / 话术）——
+// 文案放在 i18n 字典里，这里只保留结构与节奏，切换语言时跟着变。
 export interface StagePlaybook {
-  goal: string
-  nextAction: string
   intervalDays: number
-  script: string
 }
 export const STAGE_PLAYBOOK: Record<FollowUpStage, StagePlaybook> = {
-  inquiry: {
-    goal: '确认需求、拿到反馈，推进到报价',
-    nextAction: '主动询问是否收到报价、有无疑问或补充需求',
-    intervalDays: 3,
-    script: 'Hi {name}，想跟您确认下之前的报价是否已收到？如有任何疑问、需要调整规格或数量，随时告诉我，我帮您重新核算。',
-  },
-  quoted: {
-    goal: '消除顾虑、促成确认下单',
-    nextAction: '3-5 天后询问是否需打样 / 放宽 MOQ / 特殊交期',
-    intervalDays: 4,
-    script: 'Hi {name}，关于报价单还想跟您确认：是否需要先打样看看品质？MOQ 或交期上有特别要求的话，我这边可以帮您争取。',
-  },
-  ordered: {
-    goal: '保证交付，并挖增量（追加订单 / 新项目）',
-    nextAction: '同步生产进度，主动问是否需追加订单、有无新项目',
-    intervalDays: 7,
-    script: 'Hi {name}，订单已在生产中，预计 {date} 出货。顺便想了解下，这次还有没有其他产品线或新项目也在计划里？一起安排能省运费、也更快交期。',
-  },
-  shipped: {
-    goal: '稳住体验、索取反馈与转介绍',
-    nextAction: '发货后提供提单 / 跟踪号，收货后问体验',
-    intervalDays: 5,
-    script: 'Hi {name}，货已发出，提单 / 跟踪号：{tracking}。预计 {eta} 到达，到时方便的话告诉我收货体验，也欢迎给我们反馈或转介绍同事~',
-  },
-  paid: {
-    goal: '催收回款、维护复购',
-    nextAction: '提醒账期 / 催尾款，并问下一批复购计划',
-    intervalDays: 14,
-    script: 'Hi {name}，这笔尾款按约定应在 {date} 前结清，方便时麻烦安排一下。另外下一批补货大概什么时候启动？我提前帮您排产。',
-  },
+  inquiry: { intervalDays: 3 },
+  quoted: { intervalDays: 4 },
+  ordered: { intervalDays: 7 },
+  shipped: { intervalDays: 5 },
+  paid: { intervalDays: 14 },
 }
-export function getSuggestion(record: FollowUpRecord): { nextAction: string; intervalDays: number; script: string } {
+export function getSuggestion(record: FollowUpRecord, t: T): { nextAction: string; intervalDays: number; script: string } {
   const pb = STAGE_PLAYBOOK[record.stage]
-  const name = record.buyer.companyName || '客户'
-  return { nextAction: pb.nextAction, intervalDays: pb.intervalDays, script: pb.script.replace(/\{name\}/g, name) }
+  const name = record.buyer.companyName || t('fu.unnamed')
+  return {
+    nextAction: t(`fu.pb.${record.stage}.action`),
+    intervalDays: pb.intervalDays,
+    script: t(`fu.pb.${record.stage}.script`, { name }),
+  }
 }
 export function suggestNextDate(intervalDays: number, from: Date = new Date()): string {
   const d = new Date(from); d.setDate(d.getDate() + intervalDays)
@@ -156,8 +132,8 @@ export function summarizeItems(items: LineItem[]): string {
   const head = named
     .slice(0, 3)
     .map((item) => `${item.name.trim()}${item.quantity ? ` ×${item.quantity}${item.unit || ''}` : ''}`)
-    .join('，')
-  return named.length > 3 ? `${head} 等${named.length}项` : head
+    .join(translate(getLocale(), 'fu.itemSep'))
+  return named.length > 3 ? translate(getLocale(), 'fu.summaryMore', { head, n: named.length }) : head
 }
 
 /** 按「数量 × 单价」汇总金额（与单据预览口径一致）。 */
@@ -253,7 +229,7 @@ export function upsertFollowUp(input: UpsertInput, storage = browserStorage()): 
     buyer: input.buyer,
     productSummary: input.productSummary || '',
     amount: input.amount || 0,
-    currency: input.currency || '美元',
+    currency: input.currency || translate(getLocale(), 'dd.currency'),
     incoterm: input.incoterm || '',
     stage: input.stage || 'inquiry',
     priority: input.priority || 'medium',
@@ -310,7 +286,7 @@ export function computeStats(records: FollowUpRecord[] = loadFollowUps()): Follo
 /** 从单据草稿一键建档/更新（出向联动）。 */
 export function upsertFromDraft(draft: DocumentDraft): FollowUpRecord {
   const now = new Date().toISOString()
-  const docNo = draft.documentNumber || '未编号'
+  const docNo = draft.documentNumber || translate(getLocale(), 'fu.unnumbered')
   return upsertFollowUp({
     buyer: {
       companyName: draft.buyer.companyName,
@@ -321,7 +297,7 @@ export function upsertFromDraft(draft: DocumentDraft): FollowUpRecord {
     },
     productSummary: summarizeItems(draft.items),
     amount: calcAmount(draft.items),
-    currency: draft.trade.currency || '美元',
+    currency: draft.trade.currency || translate(getLocale(), 'dd.currency'),
     incoterm: draft.trade.incoterm,
     stage: 'quoted',
     priority: 'medium',
@@ -331,12 +307,12 @@ export function upsertFromDraft(draft: DocumentDraft): FollowUpRecord {
         id: `act_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
         at: now,
         kind: 'system',
-        text: `由${draft.type}单据建档（${docNo}）`,
+        text: translate(getLocale(), 'fu.fromDoc', { type: draft.type, no: docNo }),
       },
     ],
     sourceDocType: draft.type,
     sourceDocNumber: docNo,
-    notes: `来自${draft.type}单据（${docNo}）`,
+    notes: translate(getLocale(), 'fu.fromDocNotes', { type: draft.type, no: docNo }),
   })
 }
 

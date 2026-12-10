@@ -6,13 +6,15 @@ import { Card, CardContent, CardHeader } from '../components/ui/card'
 import { Input } from '../components/ui/input'
 import { redeemCode } from '../features/membership/membershipApi'
 import { useMembership } from '../features/membership/MembershipContext'
-import { planName, WECHAT_ID } from '../features/membership/staticConfig'
+import { WECHAT_ID } from '../features/membership/staticConfig'
 import { isBackendEnabled } from '../services/apiClient'
 import type { PlanId } from '../features/membership/types'
+import { useI18n } from '../i18n'
 
 export function UnlockPage() {
   const { refresh } = useMembership()
   const navigate = useNavigate()
+  const { t } = useI18n()
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -29,7 +31,7 @@ export function UnlockPage() {
       setDone(plan)
       window.setTimeout(() => navigate('/documents'), 1500)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : '解锁失败')
+      setError(reason instanceof Error ? reason.message : t('unlock.failed'))
     } finally {
       setBusy(false)
     }
@@ -42,16 +44,15 @@ export function UnlockPage() {
           <CardHeader>
             <div className="flex items-center gap-3">
               <Server className="h-6 w-6 text-brand-600" />
-              <h1 className="text-2xl font-semibold">会员由服务端管理</h1>
+              <h1 className="text-2xl font-semibold">{t('unlock.serverTitle')}</h1>
             </div>
           </CardHeader>
           <CardContent>
             <p className="rounded-xl bg-brand-50 p-4 text-sm leading-6 text-brand-700">
-              本站已启用服务端会员校验，会员开通由站长在后台按用户名直接发放，不再使用解锁码。
-              付款后请联系站长（微信：{WECHAT_ID}）开通，随后在「登录 / 注册」页用你的账号登录即可使用。
+              {t('unlock.serverDesc', { wechat: WECHAT_ID })}
             </p>
             <Button asChild className="mt-4 w-full">
-              <Link to="/auth">前往登录 / 注册</Link>
+              <Link to="/auth">{t('unlock.goAuth')}</Link>
             </Button>
           </CardContent>
         </Card>
@@ -65,18 +66,18 @@ export function UnlockPage() {
         <CardHeader>
           <div className="flex items-center gap-3">
             <KeyRound className="h-6 w-6 text-brand-600" />
-            <h1 className="text-2xl font-semibold">输入解锁码</h1>
+            <h1 className="text-2xl font-semibold">{t('unlock.title')}</h1>
           </div>
         </CardHeader>
         <CardContent>
           {done ? (
             <p className="rounded-xl bg-brand-50 p-4 text-center text-sm font-medium text-brand-700">
-              已成功开通{planName(done)}，正在进入工作台……
+              {t('unlock.success', { plan: t(`plan.${done}.name`) })}
             </p>
           ) : (
             <form className="space-y-4" onSubmit={submit}>
               <label className="block text-sm font-medium">
-                解锁码
+                {t('unlock.code')}
                 <Input
                   className="mt-2"
                   value={code}
@@ -92,19 +93,18 @@ export function UnlockPage() {
               ) : null}
               <Button type="submit" className="w-full" disabled={busy}>
                 {busy ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : null}
-                验证并开通
+                {t('unlock.verify')}
               </Button>
               <p className="text-center text-xs text-slate-500">
-                解锁码由管理员在付款后通过微信发送。没有码？先去
+                {t('unlock.help')}
                 <Link className="text-brand-600 underline" to="/membership">
-                  会员中心
+                  {t('unlock.helpLink')}
                 </Link>
-                付款。
               </p>
             </form>
           )}
           <Button asChild variant="ghost" className="mt-4 w-full">
-            <Link to="/">返回首页</Link>
+            <Link to="/">{t('unlock.backHome')}</Link>
           </Button>
         </CardContent>
       </Card>

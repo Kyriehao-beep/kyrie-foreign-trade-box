@@ -1,7 +1,7 @@
 export interface RateResult {
   base: string
   rates: Record<string, number>
-  source: '在线' | '离线参考'
+  source: 'online' | 'offline'
   asOf: string
 }
 
@@ -31,7 +31,7 @@ export async function loadRates(base = 'USD', fetcher: typeof fetch = fetch): Pr
     if (!response.ok) throw new Error('invalid response')
     const body = (await response.json()) as { date?: unknown; rates?: unknown }
     if (typeof body.date !== 'string' || !isRateMap(body.rates)) throw new Error('invalid payload')
-    return { base, rates: { [base]: 1, ...body.rates }, source: '在线', asOf: body.date }
+    return { base, rates: { [base]: 1, ...body.rates }, source: 'online', asOf: body.date }
   } catch {
     return fallbackFor(base)
   }
@@ -40,7 +40,7 @@ export async function loadRates(base = 'USD', fetcher: typeof fetch = fetch): Pr
 function fallbackFor(base: string): RateResult {
   const baseInUsd = FALLBACK_USD[base] ?? 1
   const rates = Object.fromEntries(Object.entries(FALLBACK_USD).map(([currency, value]) => [currency, value / baseInUsd]))
-  return { base, rates, source: '离线参考', asOf: FALLBACK_DATE }
+  return { base, rates, source: 'offline', asOf: FALLBACK_DATE }
 }
 
 function isRateMap(value: unknown): value is Record<string, number> {

@@ -8,6 +8,7 @@
  *   - `*Order*`/`order*`-> value for the WHOLE order (= per-unit value x qty)
  * Never mix the two. `unit` money is CNY unless the name ends with `USD`.
  */
+import { getLocale, translate } from '../i18n/store'
 
 export type QuoteMode = 'FOB' | 'CIF'
 
@@ -321,8 +322,11 @@ export function computeQuote(input: QuoteInput): QuoteResult {
 
 /** Advice shown when the customer's target price is below break-even. */
 export function belowBreakEvenAdvice(result: QuoteResult): string {
+  const locale = getLocale()
   const gapPerUnit = Math.abs(result.targetGapUSD)
-  return `客户目标价比保本价低 $${gapPerUnit.toFixed(2)}/件，按 ${result.qty} 件整单测算将亏损约 ¥${Math.round(
-    result.targetShortfallOrderCNY,
-  ).toLocaleString('zh-CN')}。建议先降本（换料/还供应商价/提高数量摊薄整单费用），或改报 FOB、提高数量再谈；谈不下来建议直接放弃，避免接单即亏。`
+  return translate(locale, 'qa.belowBreakEven', {
+    gap: gapPerUnit.toFixed(2),
+    qty: result.qty,
+    loss: Math.round(result.targetShortfallOrderCNY).toLocaleString(locale === 'zh' ? 'zh-CN' : 'en-GB'),
+  })
 }

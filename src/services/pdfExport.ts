@@ -1,5 +1,6 @@
 import type { DocumentLanguage } from '../domain/documents'
 import { safeExportFilenameBase } from './exportFilename'
+import { getLocale, translate } from '../i18n/store'
 
 export interface PdfWriter {
   addPage(): void
@@ -70,7 +71,7 @@ export function getCanvasSlicePlan(
     const candidates = breakpoints.filter((point) => point >= minimum && point <= maximum)
     const beforeTarget = candidates.filter((point) => point <= target)
     const cut = beforeTarget.at(-1) ?? candidates[0]
-    if (cut === undefined) throw new Error('存在无法安全分页的超长内容块，请缩短该字段后重试')
+    if (cut === undefined) throw new Error(translate(getLocale(), 'err.pdfLong'))
     slices.push({ sourceY, sourceHeight: cut - sourceY, pageHeight, pageTopPadding })
     sourceY = cut
   }
@@ -98,7 +99,7 @@ export async function exportPdfDocument(
   adapters?: PdfExportAdapters,
 ): Promise<void> {
   const pages = [...root.querySelectorAll<HTMLElement>('[data-pdf-page]')]
-  if (pages.length === 0) throw new Error('未找到可导出的单据页面')
+  if (pages.length === 0) throw new Error(translate(getLocale(), 'err.pdfNone'))
 
   const runtime = adapters ?? await createBrowserPdfAdapters()
   await runtime.waitForFonts()
@@ -119,7 +120,7 @@ export async function exportPdfDocument(
   })
 
   if (physicalPages.length === 0) {
-    throw new Error('未生成可导出的单据页面')
+    throw new Error(translate(getLocale(), 'err.pdfEmpty'))
   }
 
   pdf.save(`${safeExportFilenameBase(filename)}.pdf`)
@@ -209,7 +210,7 @@ function createCanvasPageSlices(
     page.width = canvas.width
     page.height = Math.max(slice.pageHeight, slice.pageTopPadding + slice.sourceHeight)
     const context = page.getContext('2d')
-    if (!context) throw new Error('无法创建 PDF 分页画布')
+    if (!context) throw new Error(translate(getLocale(), 'err.pdfCanvas'))
     context.fillStyle = '#ffffff'
     context.fillRect(0, 0, page.width, page.height)
     context.drawImage(
@@ -290,7 +291,7 @@ function drawCanvasPageNumber(
   language: DocumentLanguage,
 ): void {
   const context = canvas.getContext('2d')
-  if (!context) throw new Error('无法绘制 PDF 页码')
+  if (!context) throw new Error(translate(getLocale(), 'err.pdfPage'))
   const fontSize = Math.max(14, Math.round(canvas.width * 0.011))
   context.save()
   context.setTransform(1, 0, 0, 1, 0, 0)

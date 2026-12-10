@@ -2,9 +2,8 @@ import {
   Calculator,
   Copy,
   Check,
-  Download,
-  ImagePlus,
   FileText,
+  ImagePlus,
   MessageSquare,
   ChevronDown,
   ChevronUp,
@@ -20,6 +19,8 @@ import { Input } from '../../components/ui/input'
 import { Badge } from '../../components/ui/badge'
 import { loadRates } from '../../services/rates'
 import { CustomServiceNudge } from '../marketing/CustomServiceNudge'
+import { useI18n } from '../../i18n'
+import { localeMeta, type Locale } from '../../i18n/config'
 import {
   DEFAULT_QUOTE_INPUT,
   belowBreakEvenAdvice,
@@ -31,149 +32,138 @@ import {
 
 /* ------------------------------ formatting ------------------------------ */
 
-const f2 = (n: number): string =>
-  (Number.isFinite(n) ? n : 0).toLocaleString('zh-CN', {
+function numberLocaleOf(locale: string): string {
+  return locale === 'zh' ? 'zh-CN' : locale === 'es' ? 'es-ES' : locale === 'pt' ? 'pt-BR' : locale === 'fr' ? 'fr-FR' : locale === 'ru' ? 'ru-RU' : 'en-GB'
+}
+
+const f2 = (n: number, locale: string): string =>
+  (Number.isFinite(n) ? n : 0).toLocaleString(numberLocaleOf(locale), {
     maximumFractionDigits: 2,
     minimumFractionDigits: 2,
   })
-const f0 = (n: number): string => Math.round(Number.isFinite(n) ? n : 0).toLocaleString('zh-CN')
-const pct = (n: number): string => `${(Number.isFinite(n) ? n : 0) * 100 >= 0 ? '' : ''}${((Number.isFinite(n) ? n : 0) * 100).toFixed(1)}%`
+const f0 = (n: number, locale: string): string =>
+  Math.round(Number.isFinite(n) ? n : 0).toLocaleString(numberLocaleOf(locale))
+const pct = (n: number): string => `${((Number.isFinite(n) ? n : 0) * 100).toFixed(1)}%`
 
-/* ------------------------------ sales copy (Chinese) ------------------------------ */
+/* ------------------------------ sales copy ------------------------------ */
 
-function generateSalesCopy(input: QuoteInput, r: QuoteResult): { email: string; whatsapp: string; points: string[] } {
-  const product = input.productName.trim() || '该产品'
-  const qty = f0(input.qty)
-  const price = `$${f2(r.unitPriceUSD)}`
-  const totalPrice = `$${f2(r.orderAmountUSD)}`
-  const lead = '15-20 个工作日'
+type T = (key: string, vars?: Record<string, string | number>) => string
 
-  const email = `尊敬的 [客户名称]：
+function generateSalesCopy(input: QuoteInput, r: QuoteResult, t: T, locale: string): { email: string; whatsapp: string; points: string[] } {
+  const product = input.productName.trim() || t('qa.productFallback')
+  const qty = f0(input.qty, locale)
+  const price = `$${f2(r.unitPriceUSD, locale)}`
+  const totalPrice = `$${f2(r.orderAmountUSD, locale)}`
+  const lead = t('qa.leadTime')
 
-感谢您的询价。现将 ${product} 的报价提供如下，供您参考：
-
-产品名称：${product}
-起订数量：${qty} 件
-单价：${price}（${r.mode}）
-总金额：${totalPrice}
-交期：${lead}
-付款方式：30% 定金，出货前付清 70%
-报价有效期：15 天
-
-我们可根据您的实际需求调整包装与交期，也接受验厂与第三方验货。形式发票（PI）已附在附件中，如信息无误请回复确认，我们即可安排排产。
-
-顺祝商祺
-[您的姓名]
-[公司名称]
-[联系电话]`
-
-  const whatsapp = `您好 [客户称呼]，感谢咨询 ${product}！
-
-报价如下：
-• 数量：${qty} 件
-• 单价：${price}/件（${r.mode}）
-• 总金额：${totalPrice}
-• 交期：${lead}
-
-首单起订量可协商，PI 已附上，如需调整数量或包装请随时告诉我。`
+  const email = t('qa.email', { product, qty, price, total: totalPrice, lead, mode: r.mode })
+  const whatsapp = t('qa.wa', { product, qty, price, total: totalPrice, lead, mode: r.mode })
 
   const points = [
-    `价格锚点：本单报价 ${price}/件（${r.mode}），按汇率 ${r.fxRate} 测算。若客户还价到 $${f2(r.targetUSD)}/件，整单利润为 ¥${f0(
-      r.targetOrderProfitCNY,
-    )}，利润率 ${pct(r.targetProfitRate)}。`,
-    `成本底线：保本价 $${f2(r.breakEvenUSD)}/件，低于此价接单即亏。整单成本 ¥${f2(r.orderCostCNY)}。`,
-    `汇率缓冲：已按汇率下跌 ${(r.fxDropRate * 100).toFixed(0)}% 做压力测试，届时整单利润为 ¥${f0(r.fxDropOrderProfitCNY)}，单件利润 ¥${f2(
-      r.fxDropUnitProfitCNY,
-    )}。`,
-    `交期话术：标准交期 ${lead}，加急需另议。可用"工厂直供、无中间商"作为价格支撑，不要先自降利润。`,
-    `促单话术：本报价 15 天内有效，近期原材料价格上行，尽早锁定价格对双方都更稳妥。`,
+    t('qa.p1', {
+      price,
+      mode: r.mode,
+      fx: r.fxRate,
+      target: f2(r.targetUSD, locale),
+      profit: f0(r.targetOrderProfitCNY, locale),
+      rate: pct(r.targetProfitRate),
+    }),
+    t('qa.p2', { be: f2(r.breakEvenUSD, locale), cost: f2(r.orderCostCNY, locale) }),
+    t('qa.p3', {
+      drop: (r.fxDropRate * 100).toFixed(0),
+      profit: f0(r.fxDropOrderProfitCNY, locale),
+      unit: f2(r.fxDropUnitProfitCNY, locale),
+    }),
+    t('qa.p4', { lead }),
+    t('qa.p5'),
   ]
 
   return { email, whatsapp, points }
 }
 
-/* ------------------------------ PI HTML (Chinese) ------------------------------ */
+/* ------------------------------ PI HTML ------------------------------ */
 
-function generatePIHTML(input: QuoteInput, r: QuoteResult, imageSrc: string | null): string {
+function generatePIHTML(input: QuoteInput, r: QuoteResult, imageSrc: string | null, t: T, locale: Locale): string {
   const esc = (s: string): string =>
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-  const product = esc(input.productName.trim() || '产品')
+  const product = esc(input.productName.trim() || t('f.productName'))
   const today = new Date().toISOString().slice(0, 10)
   const piNo = `PI-${Date.now().toString(36).toUpperCase()}`
   const imageTag = imageSrc
     ? `<img src="${imageSrc}" style="max-width:200px;max-height:200px;border-radius:8px;border:1px solid #e5e7eb;" />`
-    : '<div style="width:200px;height:150px;background:#f3f4f6;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#9ca3af;font-size:12px;">产品图片</div>'
+    : `<div style="width:200px;height:150px;background:#f3f4f6;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#9ca3af;font-size:12px;">${t('qa.pi.imgPlaceholder')}</div>`
 
   const b = r.breakdown
+  const meta = localeMeta(locale)
 
   return `<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>形式发票 Proforma Invoice</title>
+<html lang="${meta.htmlLang}" dir="${meta.dir}"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>${t('qa.pi.title')}</title>
 <style>
   body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#1f2937;max-width:800px;margin:0 auto;padding:24px 16px;font-size:13px;line-height:1.6}
   h1{font-size:22px;color:#0f6e59;margin:0 0 4px}
   .sub{color:#6b7280;font-size:12px;margin-bottom:20px}
   table{width:100%;border-collapse:collapse;margin:12px 0}
-  th{background:#eefaf6;text-align:left;padding:8px 10px;font-size:12px;color:#0f6e59;border-bottom:2px solid #0f6e59}
+  th{background:#eefaf6;text-align:start;padding:8px 10px;font-size:12px;color:#0f6e59;border-bottom:2px solid #0f6e59}
   td{padding:8px 10px;border-bottom:1px solid #e5e7eb;font-size:12px}
-  .text-right{text-align:right}
+  .text-right{text-align:end}
   .total-row{background:#f0fdf4;font-weight:600}
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
   .label{color:#6b7280;font-size:11px;letter-spacing:.05em}
   .value{font-size:14px;color:#111827}
   .footer{margin-top:24px;padding-top:12px;border-top:1px solid #e5e7eb;color:#9ca3af;font-size:11px}
-  .badge{display:inline-block;background:#0f6e59;color:white;font-size:10px;padding:2px 8px;border-radius:4px;vertical-align:middle;margin-left:8px}
+  .badge{display:inline-block;background:#0f6e59;color:white;font-size:10px;padding:2px 8px;border-radius:4px;vertical-align:middle;margin-inline-start:8px}
   @media print{body{padding:0} .no-print{display:none}}
 </style></head><body>
 <div style="display:flex;justify-content:space-between;align-items:flex-start">
-  <div><h1>形式发票<span class="badge">${piNo}</span></h1><p class="sub">日期：${today} &nbsp;|&nbsp; 有效期：15 天 &nbsp;|&nbsp; 汇率：${r.fxRate}</p></div>
+  <div><h1>${t('qa.pi.title')}<span class="badge">${piNo}</span></h1><p class="sub">${t('qa.pi.date')}: ${today} &nbsp;|&nbsp; ${t('qa.pi.valid')} &nbsp;|&nbsp; ${t('qa.pi.rate')}: ${r.fxRate}</p></div>
   <div>${imageTag}</div>
 </div>
 
 <div class="grid">
-  <div><p class="label">卖方 Seller</p><p class="value">[公司名称]<br/>[地址]<br/>[邮箱] &nbsp;|&nbsp; [电话]</p></div>
-  <div><p class="label">买方 Buyer</p><p class="value">[客户公司名称]<br/>[地址]<br/>[邮箱] &nbsp;|&nbsp; [电话]</p></div>
+  <div><p class="label">${t('qa.pi.seller')}</p><p class="value">[${t('f.companyName')}]<br/>[${t('f.address')}]<br/>[${t('f.email')}] &nbsp;|&nbsp; [${t('f.phone')}]</p></div>
+  <div><p class="label">${t('qa.pi.buyer')}</p><p class="value">[${t('f.companyName')}]<br/>[${t('f.address')}]<br/>[${t('f.email')}] &nbsp;|&nbsp; [${t('f.phone')}]</p></div>
 </div>
 
 <table>
-  <thead><tr><th>#</th><th>产品</th><th class="text-right">数量</th><th class="text-right">单价</th><th class="text-right">金额</th></tr></thead>
+  <thead><tr><th>${t('qa.pi.no')}</th><th>${t('qa.pi.product')}</th><th class="text-right">${t('qa.pi.qty')}</th><th class="text-right">${t('qa.pi.price')}</th><th class="text-right">${t('qa.pi.amount')}</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>${product}</td><td class="text-right">${f0(r.qty)}</td><td class="text-right">$${f2(r.unitPriceUSD)}</td><td class="text-right">$${f2(r.orderAmountUSD)}</td></tr>
-    <tr class="total-row"><td colspan="4" class="text-right">总计</td><td class="text-right">$${f2(r.orderAmountUSD)}</td></tr>
+    <tr><td>1</td><td>${product}</td><td class="text-right">${f0(r.qty, locale)}</td><td class="text-right">$${f2(r.unitPriceUSD, locale)}</td><td class="text-right">$${f2(r.orderAmountUSD, locale)}</td></tr>
+    <tr class="total-row"><td colspan="4" class="text-right">${t('qa.pi.total')}</td><td class="text-right">$${f2(r.orderAmountUSD, locale)}</td></tr>
   </tbody>
 </table>
 
 <div class="grid">
   <div>
-    <p class="label">费用明细（内部参考，不会展示给客户）</p>
+    <p class="label">${t('qa.pi.internal')}</p>
     <table>
-      <tr><td>采购成本（含税）</td><td class="text-right">¥${f2(b.purchaseTaxIncl)}</td></tr>
-      <tr><td style="color:#059669">出口退税抵扣（-）</td><td class="text-right" style="color:#059669">-¥${f2(b.rebateDeduction)}</td></tr>
-      <tr><td>包装成本</td><td class="text-right">¥${f2(b.packaging)}</td></tr>
-      <tr><td>国内操作费</td><td class="text-right">¥${f2(b.domesticFee)}</td></tr>
-      <tr><td>国际运费</td><td class="text-right">¥${f2(b.intlFreight)}</td></tr>
-      <tr><td>保险费</td><td class="text-right">¥${f2(b.insurance)}</td></tr>
-      <tr><td>国内杂费</td><td class="text-right">¥${f2(b.orderDomesticMisc)}</td></tr>
-      <tr><td>国内运费</td><td class="text-right">¥${f2(b.orderDomesticFreight)}</td></tr>
-      <tr><td>平台扣点 / 收款手续费 / 佣金</td><td class="text-right">¥${f2(b.revenueBasedFees)}</td></tr>
-      <tr style="font-weight:700;background:#f9fafb"><td>整单成本</td><td class="text-right">¥${f2(r.orderCostCNY)}</td></tr>
-      <tr style="font-weight:700;background:#f9fafb"><td>整单利润</td><td class="text-right">¥${f2(r.orderProfitCNY)}</td></tr>
+      <tr><td>${t('qa.pi.cost')}</td><td class="text-right">¥${f2(b.purchaseTaxIncl, locale)}</td></tr>
+      <tr><td style="color:#059669">${t('qa.pi.rebate')}</td><td class="text-right" style="color:#059669">-¥${f2(b.rebateDeduction, locale)}</td></tr>
+      <tr><td>${t('qa.pi.pack')}</td><td class="text-right">¥${f2(b.packaging, locale)}</td></tr>
+      <tr><td>${t('qa.pi.domestic')}</td><td class="text-right">¥${f2(b.domesticFee, locale)}</td></tr>
+      <tr><td>${t('qa.pi.freight')}</td><td class="text-right">¥${f2(b.intlFreight, locale)}</td></tr>
+      <tr><td>${t('qa.pi.insurance')}</td><td class="text-right">¥${f2(b.insurance, locale)}</td></tr>
+      <tr><td>${t('qa.pi.misc')}</td><td class="text-right">¥${f2(b.orderDomesticMisc, locale)}</td></tr>
+      <tr><td>${t('qa.pi.domFreight')}</td><td class="text-right">¥${f2(b.orderDomesticFreight, locale)}</td></tr>
+      <tr><td>${t('qa.pi.fees')}</td><td class="text-right">¥${f2(b.revenueBasedFees, locale)}</td></tr>
+      <tr style="font-weight:700;background:#f9fafb"><td>${t('qa.pi.orderCost')}</td><td class="text-right">¥${f2(r.orderCostCNY, locale)}</td></tr>
+      <tr style="font-weight:700;background:#f9fafb"><td>${t('qa.pi.orderProfit')}</td><td class="text-right">¥${f2(r.orderProfitCNY, locale)}</td></tr>
     </table>
   </div>
   <div>
-    <p class="label">条款</p>
+    <p class="label">${t('qa.pi.terms')}</p>
     <table>
-      <tr><td>价格条款</td><td>${r.mode} [港口]</td></tr>
-      <tr><td>付款方式</td><td>30% 定金，出货前付清 70%</td></tr>
-      <tr><td>交期</td><td>收到定金后 15-20 个工作日</td></tr>
-      <tr><td>报价有效期</td><td>自开票日起 15 天</td></tr>
-      <tr><td>包装</td><td>标准出口包装</td></tr>
+      <tr><td>${t('qa.pi.priceTerm')}</td><td>${r.mode} ${t('qa.pi.port')}</td></tr>
+      <tr><td>${t('qa.pi.payment')}</td><td>${t('qa.pi.paymentValue')}</td></tr>
+      <tr><td>${t('qa.pi.lead')}</td><td>${t('qa.pi.leadValue')}</td></tr>
+      <tr><td>${t('qa.pi.validity')}</td><td>${t('qa.pi.validityValue')}</td></tr>
+      <tr><td>${t('qa.pi.packing')}</td><td>${t('qa.pi.packingValue')}</td></tr>
     </table>
   </div>
 </div>
 
 <div class="footer no-print">
-  <p>本文件由「外贸盒子」生成。上方买卖方信息为占位内容，发送前请务必替换为真实信息，并核对金额与条款。</p>
+  <p>${t('qa.pi.footer')}</p>
 </div>
 </body></html>`
 }
@@ -195,8 +185,8 @@ function NumField({
   suffix?: string
   step?: number
   hint?: string
-  /** '每件' / '整单' badge shown next to the label. */
-  unit?: '每件' | '整单'
+  /** "per unit" / "per order" badge shown next to the label. */
+  unit?: string
 }) {
   return (
     <label className="block text-xs font-medium text-slate-600">
@@ -209,7 +199,7 @@ function NumField({
         ) : null}
         {suffix ? <span className="text-slate-400">/ {suffix}</span> : null}
       </span>
-      {hint ? <span className="ml-1 text-[10px] text-slate-400">（{hint}）</span> : null}
+      {hint ? <span className="ms-1 text-[10px] text-slate-400">({hint})</span> : null}
       <Input
         className="mt-1.5"
         type="number"
@@ -222,7 +212,7 @@ function NumField({
   )
 }
 
-/** A single result metric. The unit tag is mandatory so 每件 and 整单 can never be mixed up. */
+/** A single result metric. The unit tag is mandatory so per-unit and per-order can never be mixed up. */
 function Metric({
   label,
   value,
@@ -232,7 +222,7 @@ function Metric({
 }: {
   label: string
   value: string
-  unit: '每件' | '整单'
+  unit: string
   sub?: string
   tone?: 'good' | 'warn' | 'bad'
 }) {
@@ -279,17 +269,12 @@ function useCopy(timeoutMs = 2000): { copied: boolean; copy: (text: string) => v
 
 /* ------------------------------ main component ------------------------------ */
 
-const STEPS = [
-  { id: 1, title: '快速报价', desc: '成本与数量' },
-  { id: 2, title: '高级费用', desc: '税费与运费' },
-  { id: 3, title: '报价结果', desc: '利润与话术' },
-] as const
-
 export function QuoteAssistant() {
+  const { t, locale } = useI18n()
   const [step, setStep] = useState<1 | 2 | 3>(1)
   const [input, setInput] = useState<QuoteInput>(DEFAULT_QUOTE_INPUT)
 
-  const [fxSource, setFxSource] = useState<'在线' | '离线参考' | ''>('')
+  const [fxSource, setFxSource] = useState<'online' | 'offline' | ''>('')
   const [imageSrc, setImageSrc] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -298,6 +283,12 @@ export function QuoteAssistant() {
   const { copied: copiedEmail, copy: copyEmail } = useCopy()
   const { copied: copiedWA, copy: copyWA } = useCopy()
   const { copied: copiedPoint, copy: copyPoint } = useCopy()
+
+  const steps = [
+    { id: 1 as const, title: t('qa.step1'), desc: t('qa.step1d') },
+    { id: 2 as const, title: t('qa.step2'), desc: t('qa.step2d') },
+    { id: 3 as const, title: t('qa.step3'), desc: t('qa.step3d') },
+  ]
 
   // Pull the live USD->CNY rate; silently falls back to the offline reference rate.
   useEffect(() => {
@@ -329,13 +320,13 @@ export function QuoteAssistant() {
   }, [searchParams])
 
   const result = useMemo(() => computeQuote(input), [input])
-  const copyData = useMemo(() => generateSalesCopy(input, result), [input, result])
+  const copyData = useMemo(() => generateSalesCopy(input, result, t, locale), [input, result, locale, t])
 
   const handleImage = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
     if (file.size > 5 * 1024 * 1024) {
-      window.alert('图片请小于 5MB')
+      window.alert(t('qa.imgBig'))
       return
     }
     const reader = new FileReader()
@@ -344,7 +335,7 @@ export function QuoteAssistant() {
   }
 
   const handleDownloadPI = () => {
-    const html = generatePIHTML(input, result, imageSrc)
+    const html = generatePIHTML(input, result, imageSrc, t, locale)
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -358,6 +349,8 @@ export function QuoteAssistant() {
   }
 
   const isCIF = input.mode === 'CIF'
+  const perUnit = t('f.perUnit')
+  const perOrder = t('f.perOrder')
 
   return (
     <Card id="quote-assistant" className="overflow-hidden p-0">
@@ -368,31 +361,31 @@ export function QuoteAssistant() {
             <Calculator className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-sm font-semibold text-brand-600">外贸防亏报价助手</p>
-            <p className="text-xs text-slate-500">一套公式算清保本价、建议报价与真实利润，避免接单即亏</p>
+            <p className="text-sm font-semibold text-brand-600">{t('qa.title')}</p>
+            <p className="text-xs text-slate-500">{t('qa.subtitle')}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           {fxSource ? (
             <Badge variant="outline" className="text-[10px] font-normal">
-              汇率{fxSource}
+              {t('qa.fxTag', { source: fxSource === 'online' ? t('fx.online') : t('fx.offline') })}
             </Badge>
           ) : null}
           <Button size="sm" onClick={handleDownloadPI}>
-            <FileText className="mr-1.5 h-4 w-4" />
-            生成 PI
+            <FileText className="me-1.5 h-4 w-4" />
+            {t('qa.makePi')}
           </Button>
         </div>
       </div>
 
       {/* step bar */}
       <div className="flex flex-wrap items-stretch gap-2 border-b border-slate-100 bg-white px-5 py-3 sm:px-6">
-        {STEPS.map((s, i) => (
+        {steps.map((s, i) => (
           <div key={s.id} className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setStep(s.id)}
-              className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition ${
+              className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-start transition ${
                 step === s.id ? 'bg-brand-50 text-brand-700' : 'text-slate-500 hover:bg-slate-50'
               }`}
             >
@@ -408,7 +401,7 @@ export function QuoteAssistant() {
                 <span className="block text-[10px] text-slate-400">{s.desc}</span>
               </span>
             </button>
-            {i < STEPS.length - 1 ? <ArrowRight className="h-3.5 w-3.5 text-slate-300" /> : null}
+            {i < steps.length - 1 ? <ArrowRight className="h-3.5 w-3.5 text-slate-300 rtl:rotate-180" /> : null}
           </div>
         ))}
       </div>
@@ -417,76 +410,72 @@ export function QuoteAssistant() {
         {/* ==================== STEP 1: quick quote ==================== */}
         {step === 1 ? (
           <section>
-            <h3 className="text-sm font-semibold text-ink">第一步 · 快速报价</h3>
-            <p className="mt-1 text-xs text-slate-500">
-              只填最核心的几项，就能立刻看到能不能报。进阶的税费、运费、扣点留到第二步再补。
-            </p>
+            <h3 className="text-sm font-semibold text-ink">{t('qa.s1')}</h3>
+            <p className="mt-1 text-xs text-slate-500">{t('qa.s1d')}</p>
 
             <div className="mt-4 flex flex-wrap gap-4">
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
                 className="group flex h-24 w-24 shrink-0 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 transition hover:border-brand-300 hover:bg-brand-50/50"
-                aria-label="上传产品图片"
+                aria-label={t('qa.uploadAria')}
               >
                 {imageSrc ? (
                   <img src={imageSrc} alt="" className="h-full w-full rounded-xl object-cover" />
                 ) : (
                   <>
                     <ImagePlus className="h-6 w-6 text-slate-400 group-hover:text-brand-500" />
-                    <p className="mt-1 text-[10px] text-slate-400">上传图片</p>
+                    <p className="mt-1 text-[10px] text-slate-400">{t('qa.upload')}</p>
                   </>
                 )}
               </button>
               <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleImage} />
               <div className="min-w-[200px] flex-1">
                 <label className="block text-xs font-medium text-slate-600">
-                  产品名称
+                  {t('qa.product')}
                   <Input
                     className="mt-1.5"
-                    placeholder="例：加固镀铬钓鱼椅"
+                    placeholder={t('qa.productPh')}
                     value={input.productName}
-                    aria-label="产品名称"
+                    aria-label={t('qa.product')}
                     onChange={(e) => set('productName')(e.target.value)}
                   />
                 </label>
-                <p className="mt-2 text-[11px] text-slate-400">
-                  图片仅用于生成的 PI 与报价展示，不会做任何图像识别，也不会参与计算。
-                </p>
+                <p className="mt-2 text-[11px] text-slate-400">{t('qa.imageNote')}</p>
               </div>
             </div>
 
             <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-3">
-              <NumField label="数量" value={input.qty} onChange={set('qty')} suffix="件" unit="整单" />
+              <NumField label={t('qa.qty')} value={input.qty} onChange={set('qty')} suffix={t('f.pieces')} unit={perOrder} />
               <NumField
-                label="单件采购成本"
+                label={t('qa.unitCost')}
                 value={input.unitCostTaxIncl}
                 onChange={set('unitCostTaxIncl')}
-                suffix="元"
-                unit="每件"
-                hint="含税进价"
+                suffix={t('f.cny')}
+                unit={perUnit}
+                hint={t('qa.unitCostHint')}
               />
-              <NumField label="单件包装成本" value={input.unitPackaging} onChange={set('unitPackaging')} suffix="元" unit="每件" />
+              <NumField label={t('qa.unitPack')} value={input.unitPackaging} onChange={set('unitPackaging')} suffix={t('f.cny')} unit={perUnit} />
               <NumField
-                label="目标利润率"
+                label={t('qa.margin')}
                 value={input.targetMarginRate}
                 onChange={set('targetMarginRate')}
                 suffix="%"
-                hint="按报价额计算"
+                hint={t('qa.marginHint')}
               />
               <NumField
-                label="客户目标价"
+                label={t('qa.target')}
                 value={input.customerTargetUSD}
                 onChange={set('customerTargetUSD')}
-                suffix="美元"
-                unit="每件"
-                hint="客户还价"
+                suffix="USD"
+                unit={perUnit}
+                hint={t('qa.targetHint')}
               />
-              <NumField label="汇率 USD→CNY" value={input.fxRate} onChange={set('fxRate')} step={0.0001} />
+              <NumField label={t('qa.fx')} value={input.fxRate} onChange={set('fxRate')} step={0.0001} />
             </div>
 
             <div className="mt-4">
-              <p className="mb-2 text-xs font-medium text-slate-600">贸易条款</p>
+              <p className="mb-2 text-xs font-medium text-slate-600">{t('qa.terms')}</p>
               <div className="flex gap-2">
                 {(['FOB', 'CIF'] as QuoteMode[]).map((m) => (
                   <button
@@ -503,7 +492,7 @@ export function QuoteAssistant() {
                   </button>
                 ))}
               </div>
-              <p className="mt-2 text-[11px] text-slate-400">选 CIF 时第二步需补国际运费与保险费率。</p>
+              <p className="mt-2 text-[11px] text-slate-400">{t('qa.cifNote')}</p>
             </div>
           </section>
         ) : null}
@@ -511,58 +500,56 @@ export function QuoteAssistant() {
         {/* ==================== STEP 2: advanced fees ==================== */}
         {step === 2 ? (
           <section>
-            <h3 className="text-sm font-semibold text-ink">第二步 · 高级费用</h3>
-            <p className="mt-1 text-xs text-slate-500">
-              带「每件」的费用按单件计入成本；带「整单」的费用会按数量摊到每件，数量越大单件负担越低。
-            </p>
+            <h3 className="text-sm font-semibold text-ink">{t('qa.s2')}</h3>
+            <p className="mt-1 text-xs text-slate-500">{t('qa.s2d')}</p>
 
             <div className="mt-4">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">税与退税</p>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">{t('qa.taxGroup')}</p>
               <div className="grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-4">
-                <NumField label="增值税率" value={input.vatRate} onChange={set('vatRate')} suffix="%" hint="用于剥离不含税进价" />
-                <NumField label="出口退税率" value={input.rebateRate} onChange={set('rebateRate')} suffix="%" hint="按不含税进价退" />
-                <NumField label="单件国内操作费" value={input.unitDomesticFee} onChange={set('unitDomesticFee')} suffix="元" unit="每件" />
+                <NumField label={t('qa.vat')} value={input.vatRate} onChange={set('vatRate')} suffix="%" hint={t('qa.vatHint')} />
+                <NumField label={t('qa.rebate')} value={input.rebateRate} onChange={set('rebateRate')} suffix="%" hint={t('qa.rebateHint')} />
+                <NumField label={t('qa.unitDomestic')} value={input.unitDomesticFee} onChange={set('unitDomesticFee')} suffix={t('f.cny')} unit={perUnit} />
                 <NumField
-                  label="单件国际运费"
+                  label={t('qa.unitFreight')}
                   value={input.unitIntlFreight}
                   onChange={set('unitIntlFreight')}
-                  suffix="元"
-                  unit="每件"
-                  hint={isCIF ? 'CIF 计入' : 'FOB 下不参与计算'}
+                  suffix={t('f.cny')}
+                  unit={perUnit}
+                  hint={isCIF ? t('qa.cifIn') : t('qa.fobOut')}
                 />
               </div>
             </div>
 
             <div className="mt-5">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">整单费用（按数量摊薄）</p>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">{t('qa.orderGroup')}</p>
               <div className="grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-4">
-                <NumField label="国内杂费" value={input.orderDomesticMisc} onChange={set('orderDomesticMisc')} suffix="元" unit="整单" />
-                <NumField label="国内运费" value={input.orderDomesticFreight} onChange={set('orderDomesticFreight')} suffix="元" unit="整单" />
+                <NumField label={t('qa.misc')} value={input.orderDomesticMisc} onChange={set('orderDomesticMisc')} suffix={t('f.cny')} unit={perOrder} />
+                <NumField label={t('qa.domFreight')} value={input.orderDomesticFreight} onChange={set('orderDomesticFreight')} suffix={t('f.cny')} unit={perOrder} />
                 <NumField
-                  label="保险费率"
+                  label={t('qa.insRate')}
                   value={input.insuranceRate}
                   onChange={set('insuranceRate')}
                   suffix="%"
-                  hint={isCIF ? '按 CIF 金额计' : 'FOB 下不参与计算'}
+                  hint={isCIF ? t('qa.insHint') : t('qa.fobOut')}
                 />
-                <NumField label="汇率风险预留" value={input.fxRiskRate} onChange={set('fxRiskRate')} suffix="%" hint="压力测试跌幅" />
+                <NumField label={t('qa.fxRisk')} value={input.fxRiskRate} onChange={set('fxRiskRate')} suffix="%" hint={t('qa.fxRiskHint')} />
               </div>
             </div>
 
             <div className="mt-5">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">按报价额收取的费用</p>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">{t('qa.revGroup')}</p>
               <div className="grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-3">
-                <NumField label="平台扣点" value={input.platformRate} onChange={set('platformRate')} suffix="%" />
-                <NumField label="收款手续费" value={input.collectionRate} onChange={set('collectionRate')} suffix="%" />
-                <NumField label="佣金" value={input.commissionRate} onChange={set('commissionRate')} suffix="%" />
+                <NumField label={t('qa.platform')} value={input.platformRate} onChange={set('platformRate')} suffix="%" />
+                <NumField label={t('qa.collection')} value={input.collectionRate} onChange={set('collectionRate')} suffix="%" />
+                <NumField label={t('qa.commission')} value={input.commissionRate} onChange={set('commissionRate')} suffix="%" />
               </div>
             </div>
 
             {result.invalid.feeRate || result.invalid.margin || result.invalid.insurance ? (
               <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
-                {result.invalid.feeRate ? '平台扣点 + 收款手续费 + 佣金不能 ≥ 100%，否则无法解出报价。 ' : ''}
-                {result.invalid.margin ? '扣点合计 + 目标利润率不能 ≥ 100%，请降低目标利润率。 ' : ''}
-                {result.invalid.insurance ? '保险费率不能 ≥ 100%。' : ''}
+                {result.invalid.feeRate ? t('qa.invalidFee') : ''}
+                {result.invalid.margin ? t('qa.invalidMargin') : ''}
+                {result.invalid.insurance ? t('qa.invalidIns') : ''}
               </p>
             ) : null}
           </section>
@@ -573,26 +560,26 @@ export function QuoteAssistant() {
           <section className="space-y-5">
             {/* the six mandatory metrics */}
             <div>
-              <h3 className="text-sm font-semibold text-ink">第三步 · 报价结果</h3>
-              <p className="mt-1 text-xs text-slate-500">每个数字都标了「每件」或「整单」，请勿混用。</p>
+              <h3 className="text-sm font-semibold text-ink">{t('qa.s3')}</h3>
+              <p className="mt-1 text-xs text-slate-500">{t('qa.s3d')}</p>
               <div className="mt-4 rounded-2xl bg-gradient-to-br from-ocean to-blue-700 p-5 text-white">
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-                  <Metric label="单件人民币成本" value={`¥${f2(result.unitCostCNY)}`} unit="每件" sub="不含按报价额收取的费用" />
-                  <Metric label="单件美元报价" value={`$${f2(result.unitPriceUSD)}`} unit="每件" sub={`≈ ¥${f2(result.unitPriceCNY)}`} />
-                  <Metric label="整单人民币成本" value={`¥${f2(result.orderCostCNY)}`} unit="整单" sub={`共 ${f0(result.qty)} 件`} />
-                  <Metric label="整单美元金额" value={`$${f2(result.orderAmountUSD)}`} unit="整单" sub={`≈ ¥${f2(result.orderAmountCNY)}`} />
+                  <Metric label={t('qa.mUnitCost')} value={`¥${f2(result.unitCostCNY, locale)}`} unit={perUnit} sub={t('qa.mUnitCostSub')} />
+                  <Metric label={t('qa.mUnitPrice')} value={`$${f2(result.unitPriceUSD, locale)}`} unit={perUnit} sub={`≈ ¥${f2(result.unitPriceCNY, locale)}`} />
+                  <Metric label={t('qa.mOrderCost')} value={`¥${f2(result.orderCostCNY, locale)}`} unit={perOrder} sub={t('qa.mOrderCostSub', { qty: f0(result.qty, locale) })} />
+                  <Metric label={t('qa.mOrderAmount')} value={`$${f2(result.orderAmountUSD, locale)}`} unit={perOrder} sub={`≈ ¥${f2(result.orderAmountCNY, locale)}`} />
                   <Metric
-                    label="单件利润"
-                    value={`¥${f2(result.unitProfitCNY)}`}
-                    unit="每件"
-                    sub={`利润率 ${pct(result.unitProfitRate)}`}
+                    label={t('qa.mUnitProfit')}
+                    value={`¥${f2(result.unitProfitCNY, locale)}`}
+                    unit={perUnit}
+                    sub={t('qa.mUnitProfitSub', { rate: pct(result.unitProfitRate) })}
                     tone={result.unitProfitCNY > 0 ? 'good' : 'bad'}
                   />
                   <Metric
-                    label="整单利润"
-                    value={`¥${f2(result.orderProfitCNY)}`}
-                    unit="整单"
-                    sub="已扣平台/收款/佣金"
+                    label={t('qa.mOrderProfit')}
+                    value={`¥${f2(result.orderProfitCNY, locale)}`}
+                    unit={perOrder}
+                    sub={t('qa.mOrderProfitSub')}
                     tone={result.orderProfitCNY > 0 ? 'good' : 'bad'}
                   />
                 </div>
@@ -601,25 +588,25 @@ export function QuoteAssistant() {
 
             {/* price anchors */}
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
-              <p className="text-sm font-semibold text-ink">价格锚点（每件）</p>
+              <p className="text-sm font-semibold text-ink">{t('qa.anchors')}</p>
               <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <div className="rounded-xl bg-slate-50 p-3">
-                  <p className="text-[11px] text-slate-500">保本价</p>
-                  <p className="mt-0.5 text-lg font-semibold tabular-nums text-amber-600">${f2(result.breakEvenUSD)}</p>
-                  <p className="mt-0.5 text-[10px] text-slate-400">低于此价必亏</p>
+                  <p className="text-[11px] text-slate-500">{t('qa.breakEven')}</p>
+                  <p className="mt-0.5 text-lg font-semibold tabular-nums text-amber-600">${f2(result.breakEvenUSD, locale)}</p>
+                  <p className="mt-0.5 text-[10px] text-slate-400">{t('qa.breakEvenSub')}</p>
                 </div>
                 <div className="rounded-xl bg-slate-50 p-3">
-                  <p className="text-[11px] text-slate-500">建议报价</p>
-                  <p className="mt-0.5 text-lg font-semibold tabular-nums text-brand-600">${f2(result.suggestedUSD)}</p>
-                  <p className="mt-0.5 text-[10px] text-slate-400">达到目标利润率</p>
+                  <p className="text-[11px] text-slate-500">{t('qa.suggested')}</p>
+                  <p className="mt-0.5 text-lg font-semibold tabular-nums text-brand-600">${f2(result.suggestedUSD, locale)}</p>
+                  <p className="mt-0.5 text-[10px] text-slate-400">{t('qa.suggestedSub')}</p>
                 </div>
                 <div className="rounded-xl bg-slate-50 p-3">
-                  <p className="text-[11px] text-slate-500">客户目标价</p>
-                  <p className="mt-0.5 text-lg font-semibold tabular-nums">${f2(result.targetUSD)}</p>
-                  <p className="mt-0.5 text-[10px] text-slate-400">客户期望成交价</p>
+                  <p className="text-[11px] text-slate-500">{t('qa.customer')}</p>
+                  <p className="mt-0.5 text-lg font-semibold tabular-nums">${f2(result.targetUSD, locale)}</p>
+                  <p className="mt-0.5 text-[10px] text-slate-400">{t('qa.customerSub')}</p>
                 </div>
                 <div className="rounded-xl bg-slate-50 p-3">
-                  <p className="text-[11px] text-slate-500">目标利润率</p>
+                  <p className="text-[11px] text-slate-500">{t('qa.marginLabel')}</p>
                   <p
                     className={`mt-0.5 text-lg font-semibold tabular-nums ${
                       result.targetProfitRate > 0 ? 'text-emerald-600' : 'text-red-600'
@@ -627,23 +614,23 @@ export function QuoteAssistant() {
                   >
                     {pct(result.targetProfitRate)}
                   </p>
-                  <p className="mt-0.5 text-[10px] text-slate-400">按客户目标价测算</p>
+                  <p className="mt-0.5 text-[10px] text-slate-400">{t('qa.marginSub')}</p>
                 </div>
               </div>
 
               <div className="mt-3 rounded-xl bg-slate-50 p-3">
                 <p className="text-[11px] text-slate-500">
-                  汇率下跌 {(result.fxDropRate * 100).toFixed(0)}% 后的利润
+                  {t('qa.fxDrop', { rate: (result.fxDropRate * 100).toFixed(0) })}
                 </p>
                 <p
                   className={`mt-0.5 text-lg font-semibold tabular-nums ${
                     result.fxDropUnitProfitCNY > 0 ? 'text-emerald-600' : 'text-red-600'
                   }`}
                 >
-                  ¥{f2(result.fxDropUnitProfitCNY)}
-                  <span className="ml-1 text-xs font-normal text-slate-500">/ 每件</span>
+                  ¥{f2(result.fxDropUnitProfitCNY, locale)}
+                  <span className="ms-1 text-xs font-normal text-slate-500">{t('qa.perUnitSuffix')}</span>
                 </p>
-                <p className="mt-0.5 text-[10px] text-slate-400">整单 ¥{f2(result.fxDropOrderProfitCNY)}</p>
+                <p className="mt-0.5 text-[10px] text-slate-400">{t('qa.orderSuffix')} ¥{f2(result.fxDropOrderProfitCNY, locale)}</p>
               </div>
 
               {result.targetBelowBreakEven ? (
@@ -652,7 +639,7 @@ export function QuoteAssistant() {
                 </p>
               ) : result.targetUSD > 0 ? (
                 <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs leading-relaxed text-emerald-800">
-                  客户目标价高于保本价 ${f2(result.targetGapUSD)}/件，整单利润约 ¥{f0(result.targetOrderProfitCNY)}，可以接，但仍建议先报建议价再让。
+                  {t('qa.above', { gap: f2(result.targetGapUSD, locale), profit: f0(result.targetOrderProfitCNY, locale) })}
                 </p>
               ) : null}
             </div>
@@ -660,22 +647,22 @@ export function QuoteAssistant() {
             {/* breakdown */}
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
               <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold text-ink">费用明细（整单）</p>
-                <span className="text-sm font-semibold text-ink">整单成本 ¥{f2(result.orderCostCNY)}</span>
+                <p className="text-sm font-semibold text-ink">{t('qa.breakdown')}</p>
+                <span className="text-sm font-semibold text-ink">{t('qa.orderCost')} ¥{f2(result.orderCostCNY, locale)}</span>
               </div>
               <div className="mt-2">
-                <CostRow label="采购成本（含税）" value={`¥${f2(result.breakdown.purchaseTaxIncl)}`} />
-                <CostRow label="出口退税抵扣" value={`¥${f2(result.breakdown.rebateDeduction)}`} negative />
-                <CostRow label="包装成本" value={`¥${f2(result.breakdown.packaging)}`} />
-                <CostRow label="国内操作费" value={`¥${f2(result.breakdown.domesticFee)}`} />
-                <CostRow label="国际运费" value={`¥${f2(result.breakdown.intlFreight)}`} />
-                <CostRow label="保险费" value={`¥${f2(result.breakdown.insurance)}`} />
-                <CostRow label="国内杂费" value={`¥${f2(result.breakdown.orderDomesticMisc)}`} />
-                <CostRow label="国内运费" value={`¥${f2(result.breakdown.orderDomesticFreight)}`} />
-                <CostRow label="平台扣点 / 收款手续费 / 佣金" value={`¥${f2(result.breakdown.revenueBasedFees)}`} />
+                <CostRow label={t('qa.pi.cost')} value={`¥${f2(result.breakdown.purchaseTaxIncl, locale)}`} />
+                <CostRow label={t('qa.pi.rebate')} value={`¥${f2(result.breakdown.rebateDeduction, locale)}`} negative />
+                <CostRow label={t('qa.pi.pack')} value={`¥${f2(result.breakdown.packaging, locale)}`} />
+                <CostRow label={t('qa.pi.domestic')} value={`¥${f2(result.breakdown.domesticFee, locale)}`} />
+                <CostRow label={t('qa.pi.freight')} value={`¥${f2(result.breakdown.intlFreight, locale)}`} />
+                <CostRow label={t('qa.pi.insurance')} value={`¥${f2(result.breakdown.insurance, locale)}`} />
+                <CostRow label={t('qa.pi.misc')} value={`¥${f2(result.breakdown.orderDomesticMisc, locale)}`} />
+                <CostRow label={t('qa.pi.domFreight')} value={`¥${f2(result.breakdown.orderDomesticFreight, locale)}`} />
+                <CostRow label={t('qa.pi.fees')} value={`¥${f2(result.breakdown.revenueBasedFees, locale)}`} />
                 <div className="mt-1 flex items-center justify-between border-t border-slate-200 pt-2 text-sm font-semibold">
-                  <span>整单报价（到手前）</span>
-                  <span className="text-brand-600">¥{f2(result.orderAmountCNY)}</span>
+                  <span>{t('qa.quoteBefore')}</span>
+                  <span className="text-brand-600">¥{f2(result.orderAmountCNY, locale)}</span>
                 </div>
               </div>
             </div>
@@ -685,11 +672,11 @@ export function QuoteAssistant() {
               <button
                 type="button"
                 onClick={() => setShowCopy(!showCopy)}
-                className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-ink"
+                className="flex w-full items-center justify-between px-4 py-3 text-start text-sm font-semibold text-ink"
               >
                 <span className="flex items-center gap-2">
                   <MessageSquare className="h-4 w-4 text-brand-500" />
-                  报价话术
+                  {t('qa.script')}
                 </span>
                 {showCopy ? <ChevronUp className="h-4 w-4 text-slate-400" /> : <ChevronDown className="h-4 w-4 text-slate-400" />}
               </button>
@@ -698,17 +685,17 @@ export function QuoteAssistant() {
                 <div className="border-t border-slate-100 px-4 pb-4">
                   <div className="mt-3">
                     <div className="flex items-center justify-between">
-                      <p className="text-xs font-medium text-slate-500">邮件模板</p>
+                      <p className="text-xs font-medium text-slate-500">{t('qa.emailTpl')}</p>
                       <Button size="sm" variant="ghost" onClick={() => copyEmail(copyData.email)}>
                         {copiedEmail ? (
                           <>
-                            <Check className="mr-1 h-3.5 w-3.5" />
-                            已复制
+                            <Check className="me-1 h-3.5 w-3.5" />
+                            {t('qa.copied')}
                           </>
                         ) : (
                           <>
-                            <Copy className="mr-1 h-3.5 w-3.5" />
-                            复制
+                            <Copy className="me-1 h-3.5 w-3.5" />
+                            {t('qa.copy')}
                           </>
                         )}
                       </Button>
@@ -720,17 +707,17 @@ export function QuoteAssistant() {
 
                   <div className="mt-3">
                     <div className="flex items-center justify-between">
-                      <p className="text-xs font-medium text-slate-500">WhatsApp 模板</p>
+                      <p className="text-xs font-medium text-slate-500">{t('qa.waTpl')}</p>
                       <Button size="sm" variant="ghost" onClick={() => copyWA(copyData.whatsapp)}>
                         {copiedWA ? (
                           <>
-                            <Check className="mr-1 h-3.5 w-3.5" />
-                            已复制
+                            <Check className="me-1 h-3.5 w-3.5" />
+                            {t('qa.copied')}
                           </>
                         ) : (
                           <>
-                            <Copy className="mr-1 h-3.5 w-3.5" />
-                            复制
+                            <Copy className="me-1 h-3.5 w-3.5" />
+                            {t('qa.copy')}
                           </>
                         )}
                       </Button>
@@ -741,7 +728,7 @@ export function QuoteAssistant() {
                   </div>
 
                   <div className="mt-3">
-                    <p className="text-xs font-medium text-slate-500">谈判要点</p>
+                    <p className="text-xs font-medium text-slate-500">{t('qa.points')}</p>
                     <ul className="mt-2 space-y-2">
                       {copyData.points.map((point, i) => (
                         <li key={i} className="flex items-start gap-2 text-[11px] leading-relaxed text-slate-600">
@@ -749,7 +736,7 @@ export function QuoteAssistant() {
                             type="button"
                             onClick={() => copyPoint(point)}
                             className="mt-0.5 shrink-0 text-slate-400 hover:text-brand-500"
-                            aria-label="复制"
+                            aria-label={t('qa.copyAria')}
                           >
                             {copiedPoint ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                           </button>
@@ -764,7 +751,7 @@ export function QuoteAssistant() {
 
             {downloaded ? (
               <p className="rounded-lg bg-brand-50 px-3 py-2 text-xs text-brand-700">
-                PI 已生成为 HTML 文件，浏览器打开后可打印为 PDF 或直接发给客户。发送前请替换买卖方占位信息。
+                {t('qa.piDone')}
               </p>
             ) : null}
 
@@ -780,21 +767,21 @@ export function QuoteAssistant() {
             disabled={step === 1}
             onClick={() => setStep((s) => (s === 3 ? 2 : 1))}
           >
-            <ArrowLeft className="mr-1.5 h-4 w-4" />
-            上一步
+            <ArrowLeft className="me-1.5 h-4 w-4 rtl:rotate-180" />
+            {t('qa.prev')}
           </Button>
           <p className="hidden items-start gap-2 text-[11px] text-slate-400 sm:flex">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <span>所有计算只在你的浏览器里完成，输入不会上传服务器。</span>
+            <span>{t('qa.privacy')}</span>
           </p>
           {step < 3 ? (
             <Button size="sm" onClick={() => setStep((s) => (s === 1 ? 2 : 3))}>
-              下一步
-              <ArrowRight className="ml-1.5 h-4 w-4" />
+              {t('qa.next')}
+              <ArrowRight className="ms-1.5 h-4 w-4 rtl:rotate-180" />
             </Button>
           ) : (
             <Button size="sm" variant="outline" onClick={() => setStep(1)}>
-              返回修改参数
+              {t('qa.backToEdit')}
             </Button>
           )}
         </div>

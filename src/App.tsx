@@ -5,7 +5,9 @@ import { Button } from './components/ui/button'
 import { MarketingLayout } from './components/layout/MarketingLayout'
 import { WorkbenchLayout } from './components/layout/WorkbenchLayout'
 import { MembershipProvider, useMembership } from './features/membership/MembershipContext'
-import { PRICING_SUMMARY, WECHAT_ID } from './features/membership/staticConfig'
+import { WECHAT_ID } from './features/membership/staticConfig'
+import { pricingVars } from './i18n/pricing'
+import { useI18n } from './i18n'
 import { DocumentCenterPage } from './pages/DocumentCenterPage'
 import { FollowUpPage } from './pages/FollowUpPage'
 import { AuthPage } from './pages/AuthPage'
@@ -23,30 +25,32 @@ import { UnlockPage } from './pages/UnlockPage'
 
 export function ProtectedFeature({ children }: { children: ReactNode }) {
   const { snapshot, loading } = useMembership()
+  const { t } = useI18n()
+  const vars = pricingVars(t)
+
   if (loading) {
     return (
       <div className="mx-auto max-w-3xl px-5 py-20 text-center text-sm text-slate-500 print:hidden">
-        正在验证会员状态……
+        {t('gate.loading')}
       </div>
     )
   }
   const { entitlement } = snapshot
   if (entitlement.hasAccess) return <>{children}</>
   if (entitlement.phase === 'unavailable') {
-    return <FeatureGate title="暂时无法验证会员状态" desc="请检查网络后刷新页面重试。" />
+    return <FeatureGate title={t('gate.unavailableTitle')} desc={t('gate.unavailableDesc')} />
   }
   const expired = entitlement.phase === 'expired'
   return (
     <FeatureGate
-      title={expired ? '免费试用已结束' : `登录后开启 ${PRICING_SUMMARY.trialDays} 天完整试用`}
-      desc={expired
-        ? `订阅后可继续使用全部工具：${PRICING_SUMMARY.monthly}、${PRICING_SUMMARY.yearly}，或${PRICING_SUMMARY.lifetime}（${PRICING_SUMMARY.lifetimeScope}）。${PRICING_SUMMARY.noAutoCharge}。`
-        : `注册登录即送 ${PRICING_SUMMARY.trialDays} 天完整试用，六类单据、跟单助手与全部工具开放。`}
+      title={expired ? t('gate.expiredTitle') : t('gate.trialTitle', vars)}
+      desc={expired ? t('gate.expiredDesc', vars) : t('gate.trialDesc', vars)}
     />
   )
 }
 
 function FeatureGate({ title, desc }: { title: string; desc: string }) {
+  const { t } = useI18n()
   return (
     <main className="mx-auto max-w-2xl px-5 py-16 text-center print:hidden">
       <div className="rounded-panel border border-slate-200 bg-white p-8 shadow-soft">
@@ -56,10 +60,10 @@ function FeatureGate({ title, desc }: { title: string; desc: string }) {
         <h2 className="mt-5 text-2xl font-semibold tracking-tight text-ink">{title}</h2>
         <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-slate-600">{desc}</p>
         <div className="mt-7 flex flex-wrap justify-center gap-3">
-          <Button asChild size="lg"><Link to="/membership">查看会员方案</Link></Button>
-          <Button asChild size="lg" variant="outline"><Link to="/auth">登录 / 注册</Link></Button>
+          <Button asChild size="lg"><Link to="/membership">{t('gate.viewPricing')}</Link></Button>
+          <Button asChild size="lg" variant="outline"><Link to="/auth">{t('gate.login')}</Link></Button>
         </div>
-        <p className="mt-5 text-xs text-slate-400">付款后加微信 {WECHAT_ID} 领取解锁码，或登录后由站长直接开通。</p>
+        <p className="mt-5 text-xs text-slate-400">{t('gate.paymentNote', { wechat: WECHAT_ID })}</p>
       </div>
     </main>
   )
@@ -71,6 +75,16 @@ function Marketing() {
 
 function Workbench() {
   return <WorkbenchLayout><Outlet /></WorkbenchLayout>
+}
+
+function NotFound() {
+  const { t } = useI18n()
+  return (
+    <main className="mx-auto min-h-[70vh] max-w-3xl px-5 py-20 text-center">
+      <h1 className="text-4xl font-semibold">{t('notFound.title')}</h1>
+      <Button asChild className="mt-6"><Link to="/">{t('notFound.cta')}</Link></Button>
+    </main>
+  )
 }
 
 export function App() {
@@ -99,7 +113,7 @@ export function App() {
           <Route path="/admin" element={<AdminPage />} />
         </Route>
 
-        <Route path="*" element={<main className="mx-auto min-h-[70vh] max-w-3xl px-5 py-20 text-center"><h1 className="text-4xl font-semibold">页面不存在</h1><Button asChild className="mt-6"><Link to="/">返回首页</Link></Button></main>} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </MembershipProvider>
   )

@@ -24,7 +24,7 @@ it('offers all six document types and updates the live preview', async () => {
   expect(screen.getByRole('button', { name: '装箱单（PL）' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '报关信息／报关单（CD）' })).toBeInTheDocument()
 
-  await user.type(screen.getByLabelText('买方公司名称'), '北辰户外用品有限公司')
+  await user.type(screen.getByLabelText('买方 · 公司名称'), '北辰户外用品有限公司')
   expect(screen.getByTestId('document-preview')).toHaveTextContent('北辰户外用品有限公司')
 })
 
@@ -59,9 +59,9 @@ it('reports Excel failure without changing the draft', async () => {
   const user = userEvent.setup()
   render(<DocumentWorkspace />)
 
-  await user.type(screen.getByLabelText('买方公司名称'), '北辰户外用品有限公司')
+  await user.type(screen.getByLabelText('买方 · 公司名称'), '北辰户外用品有限公司')
   await user.click(screen.getByRole('button', { name: '导出 Excel' }))
 
   expect(await screen.findByText('Excel 生成失败，请检查内容后重试')).toBeInTheDocument()
-  expect(screen.getByLabelText('买方公司名称')).toHaveValue('北辰户外用品有限公司')
+  expect(screen.getByLabelText('买方 · 公司名称')).toHaveValue('北辰户外用品有限公司')
 })

@@ -1,3 +1,4 @@
+import { getLocale, translate } from '../i18n/store'
 export function safeExportFilenameBase(value: string): string {
   const sanitized = value
     .trim()
@@ -6,5 +7,5 @@ export function safeExportFilenameBase(value: string): string {
     .replace(/^[.\s-]+|[.\s-]+$/g, '')
     .slice(0, 80)
     .replace(/[.\s-]+$/g, '')
-  return sanitized || '外贸单据'
+  return sanitized || translate(getLocale(), 'err.fileName')
 }

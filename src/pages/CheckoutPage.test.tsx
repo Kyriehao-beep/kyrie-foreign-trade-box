@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { MembershipProvider } from '../features/membership/MembershipContext'
 import type { MembershipApi } from '../features/membership/types'
-import { CONTACT_TIP, PLANS, WECHAT_ID } from '../features/membership/staticConfig'
+import { PLANS, WECHAT_ID } from '../features/membership/staticConfig'
+import { translate } from '../i18n/store'
 import { CheckoutPage } from './CheckoutPage'
 
 const snapshot = {
@@ -33,9 +34,10 @@ it('shows the plan price and the WeChat payment QR as the default step', async (
   const monthly = PLANS.find((p) => p.id === 'monthly')!
 
   expect(await screen.findByRole('heading', { name: `开通${monthly.name}` })).toBeInTheDocument()
-  expect(screen.getByText(`¥${monthly.amountCny}`)).toBeInTheDocument()
+  // 金额随文案一起渲染（金额本身来自 staticConfig，文案来自字典）。
+  expect(screen.getByText(translate('zh', 'checkout.amount', { amount: `¥${monthly.amountCny}` }))).toBeInTheDocument()
   expect(screen.getByAltText('微信收款码')).toBeInTheDocument()
-  expect(screen.getByText(CONTACT_TIP)).toBeInTheDocument()
+  expect(screen.getByText(translate('zh', 'checkout.contactTip'))).toBeInTheDocument()
 })
 
 it('falls back to a manual note when the buyer picks Alipay', async () => {
@@ -43,7 +45,7 @@ it('falls back to a manual note when the buyer picks Alipay', async () => {
 
   await userEvent.click(await screen.findByRole('button', { name: '支付宝' }))
   expect(await screen.findByText(/暂仅支持微信收款/)).toBeInTheDocument()
-  expect(screen.getAllByText(WECHAT_ID).length).toBeGreaterThan(0)
+  expect(screen.getAllByText(WECHAT_ID, { exact: false }).length).toBeGreaterThan(0)
   expect(screen.queryByAltText('微信收款码')).not.toBeInTheDocument()
 })
 

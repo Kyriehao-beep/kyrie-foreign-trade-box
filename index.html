@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -13,22 +13,33 @@
           document.documentElement.classList.toggle('dark', dark);
         } catch (e) {}
       })();
+      // 语言同理：先按 ?lang= / 上次选择设置 <html lang|dir>，避免首帧方向跳动。
+      (function () {
+        try {
+          var q = new URLSearchParams(location.search).get('lang');
+          var l = q || localStorage.getItem('ktb_locale_v1') || 'en';
+          var map = { en: ['en', 'ltr'], zh: ['zh-CN', 'ltr'], es: ['es', 'ltr'], pt: ['pt', 'ltr'], ru: ['ru', 'ltr'], ar: ['ar', 'rtl'], fr: ['fr', 'ltr'] };
+          var v = map[l] || map.en;
+          document.documentElement.lang = v[0];
+          document.documentElement.dir = v[1];
+        } catch (e) {}
+      })();
     </script>
-    <meta name="description" content="面向中国外贸人的本地化单据与效率工具" />
+    <meta name="description" content="A local-first workbench for export teams: break-even quoting, six export document types, follow-up tracking and FX conversion — with English, Chinese, Spanish, Portuguese, Russian, Arabic and French." />
     <meta property="og:type" content="website" />
-    <meta property="og:locale" content="zh_CN" />
-    <meta property="og:title" content="Kyrie的外贸盒子" />
-    <meta property="og:description" content="从询盘到单据，少填一遍，少错一处。" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content="Kyrie's Trade Box — quote without losing money, ship without paperwork errors" />
+    <meta property="og:description" content="Turn the most repetitive parts of export sales into small tools you open and use. Free 14-day trial, data stays in your browser." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23124e41'/%3E%3Ctext x='16' y='22' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700'%3EK%3C/text%3E%3C/svg%3E" />
     <meta property="og:image" content="%BASE_URL%og.png" />
     <meta property="og:image:width" content="1731" />
     <meta property="og:image:height" content="909" />
-    <meta property="og:image:alt" content="Kyrie的外贸盒子产品概念图" />
+    <meta property="og:image:alt" content="Kyrie's Trade Box product overview" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Kyrie的外贸盒子" />
-    <meta name="twitter:description" content="从询盘到单据，少填一遍，少错一处。" />
+    <meta name="twitter:title" content="Kyrie's Trade Box — export quoting, documents and follow-up" />
+    <meta name="twitter:description" content="Quote without losing money. Ship without paperwork errors. Never drop a follow-up." />
     <meta name="twitter:image" content="%BASE_URL%og.png" />
-    <title>Kyrie的外贸盒子</title>
+    <title>Kyrie's Trade Box — export quoting, documents and follow-up</title>
   </head>
   <body>
     <div id="root"></div>

@@ -1,3 +1,5 @@
+import { getLocale, translate } from '../i18n/store'
+
 export type DocumentType = 'QT' | 'PI' | 'SC' | 'CI' | 'PL' | 'CD'
 export type DocumentLanguage = 'zh' | 'en' | 'bilingual'
 export type DocumentLayout = 'modern' | 'classic' | 'minimal'
@@ -108,13 +110,18 @@ const emptyParty = (): Party => ({
   country: '',
 })
 
+/** 取当前语言的文档类型文案（name / full / desc）。 */
+export function documentTypeText(code: DocumentType, field: 'name' | 'full' | 'desc', t: (key: string) => string): string {
+  return t(`dt.${code}.${field}`)
+}
+
 export function createLineItem(): LineItem {
   return {
     id: createId(),
     name: '',
     specification: '',
     quantity: 0,
-    unit: '件',
+    unit: translate(getLocale(), 'dd.unit'),
     unitPrice: 0,
     cartons: 0,
     netWeight: 0,
@@ -128,6 +135,8 @@ export function createLineItem(): LineItem {
 export function createEmptyDraft(type: DocumentType): DocumentDraft {
   const now = new Date()
   const datePart = now.toISOString().slice(0, 10).replaceAll('-', '')
+  const locale = getLocale()
+  const t = (key: string) => translate(locale, key)
 
   return {
     version: 1,
@@ -139,13 +148,13 @@ export function createEmptyDraft(type: DocumentType): DocumentDraft {
     items: [createLineItem()],
     trade: {
       country: '',
-      incoterm: 'FOB 深圳',
-      paymentTerm: '见提单副本付清',
-      currency: '美元',
-      deliveryTime: '收到定金后 25 天',
-      portOfLoading: '深圳',
+      incoterm: t('dd.incoterm'),
+      paymentTerm: t('dd.payment'),
+      currency: t('dd.currency'),
+      deliveryTime: t('dd.delivery'),
+      portOfLoading: t('dd.pol'),
       portOfDestination: '',
-      validity: '报价有效期 15 天',
+      validity: t('dd.validity'),
     },
     settlement: {
       bankName: '',
@@ -153,12 +162,13 @@ export function createEmptyDraft(type: DocumentType): DocumentDraft {
       accountNumber: '',
       bankAddress: '',
       swift: '',
-      transportMode: '海运',
-      customsPort: '深圳海关',
-      marks: '无唛头',
+      transportMode: t('dd.transport'),
+      customsPort: t('dd.customs'),
+      marks: t('dd.marks'),
     },
-    notes: '请在确认订单前核对全部资料。',
-    language: 'zh',
+    notes: t('dd.notes'),
+    // 单据语言跟随界面语言：中文界面默认中文单据，其余默认英文单据（发给海外客户）。
+    language: locale === 'zh' ? 'zh' : 'en',
     layout: 'modern',
     updatedAt: now.toISOString(),
     reviewFields: [],

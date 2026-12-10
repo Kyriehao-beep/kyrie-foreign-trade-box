@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { App } from './App'
-import { PRICING_SUMMARY } from './features/membership/staticConfig'
+import { translate } from './i18n/store'
 
 it('renders the Chinese marketing navigation on the home page', async () => {
   vi.spyOn(window, 'fetch').mockResolvedValue(new Response(JSON.stringify({ message: '请先登录' }), { status: 401, headers: { 'content-type': 'application/json' } }))
@@ -19,6 +19,6 @@ it('renders the Chinese marketing navigation on the home page', async () => {
   expect(screen.getByRole('link', { name: '关于 & 定制' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: '联系站长' })).toBeInTheDocument()
   // 首页在试用期内完整开放，不应直接弹出付费墙。
-  expect((await screen.findAllByText(PRICING_SUMMARY.trial, { exact: false })).length).toBeGreaterThan(0)
+  expect((await screen.findAllByText(translate('zh', 'pricing.trial'), { exact: false })).length).toBeGreaterThan(0)
   expect(screen.queryByText('免费试用已结束')).not.toBeInTheDocument()
 })

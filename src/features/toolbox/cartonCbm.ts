@@ -1,3 +1,4 @@
+import { getLocale, translate } from '../../i18n/store'
 /**
  * 装箱、CBM 与计费重量计算器 —— 纯计算层（无 UI、无副作用、可单测）。
  *
@@ -31,12 +32,6 @@ export const DIM_WEIGHT_PER_CBM: Record<ShippingMethod, number | null> = {
   express: 200,
   air: 167,
   sea: null,
-}
-
-export const SHIPPING_METHOD_LABEL: Record<ShippingMethod, string> = {
-  express: '国际快递',
-  air: '空运',
-  sea: '海运',
 }
 
 /* ------------------------------ 输入 / 输出类型 ------------------------------ */
@@ -156,38 +151,40 @@ export function computeContainerUtilization(totalCBM: number): Record<ContainerT
 
 /* ------------------------------ 校验 ------------------------------ */
 
-/** 仅拦截负数与明显矛盾（净重>毛重）；返回中文错误提示数组（空=通过）。 */
+/** 仅拦截负数与明显矛盾（净重>毛重）；返回当前语言的错误提示数组（空=通过）。 */
 export function validateCartonCbmInput(input: CartonCbmInput): string[] {
+  const locale = getLocale()
+  const tr = (key: string, vars?: Record<string, string | number>) => translate(locale, key, vars)
   const errors: string[] = []
   const nonNegChecks: [string, number][] = [
-    ['产品数量', input.productQty],
-    ['每箱装量', input.unitsPerCarton],
-    ['纸箱长', input.cartonLengthCm],
-    ['纸箱宽', input.cartonWidthCm],
-    ['纸箱高', input.cartonHeightCm],
-    ['每箱毛重', input.grossWeightPerCartonKg],
-    ['每箱净重', input.netWeightPerCartonKg],
+    ['cbm.qty', input.productQty],
+    ['cbm.unitsPerCarton', input.unitsPerCarton],
+    ['cbm.len', input.cartonLengthCm],
+    ['cbm.wid', input.cartonWidthCm],
+    ['cbm.hgt', input.cartonHeightCm],
+    ['cbm.gross', input.grossWeightPerCartonKg],
+    ['cbm.net', input.netWeightPerCartonKg],
   ]
-  for (const [name, value] of nonNegChecks) {
-    if (Number.isFinite(value) && value < 0) errors.push(`${name}不能为负数`)
+  for (const [key, value] of nonNegChecks) {
+    if (Number.isFinite(value) && value < 0) errors.push(tr('cbm.errNegative', { field: tr(key) }))
   }
   if (Number.isFinite(input.netWeightPerCartonKg) && Number.isFinite(input.grossWeightPerCartonKg)) {
     if (input.netWeightPerCartonKg > input.grossWeightPerCartonKg) {
-      errors.push('每箱净重不能大于每箱毛重')
+      errors.push(tr('cbm.errNetGtGross'))
     }
   }
   if (Number.isFinite(input.palletQty) && input.palletQty > 0) {
     const palletChecks: [string, number][] = [
-      ['托盘长', input.palletLengthCm],
-      ['托盘宽', input.palletWidthCm],
-      ['托盘高', input.palletHeightCm],
+      ['cbm.len', input.palletLengthCm],
+      ['cbm.wid', input.palletWidthCm],
+      ['cbm.hgt', input.palletHeightCm],
     ]
-    for (const [name, value] of palletChecks) {
-      if (Number.isFinite(value) && value < 0) errors.push(`${name}不能为负数`)
+    for (const [key, value] of palletChecks) {
+      if (Number.isFinite(value) && value < 0) errors.push(tr('cbm.errNegative', { field: tr(key) }))
     }
   }
   if (Number.isFinite(input.estimatedFreightCNY) && input.estimatedFreightCNY < 0) {
-    errors.push('预计总运费不能为负数')
+    errors.push(tr('cbm.errNegative', { field: tr('cbm.freightTotal') }))
   }
   return errors
 }

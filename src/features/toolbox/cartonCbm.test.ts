@@ -1,3 +1,4 @@
+import { translate } from '../../i18n/store'
 import { describe, it, expect } from 'vitest'
 import {
   calculateCartonCbm,
@@ -181,17 +182,17 @@ describe('校验', () => {
   it('负数被拦截', () => {
     const errors = validateCartonCbmInput({ ...base, cartonLengthCm: -5 })
     expect(errors.length).toBeGreaterThan(0)
-    expect(errors.some((e) => e.includes('纸箱长'))).toBe(true)
+    expect(errors.some((e) => e.includes(translate('zh', 'cbm.len')))).toBe(true)
     const calc = calculateCartonCbm({ ...base, cartonLengthCm: -5 })
     expect(calc.ok).toBe(false)
     expect(calc.result).toBeNull()
   })
   it('净重不能大于毛重', () => {
     const errors = validateCartonCbmInput({ ...base, netWeightPerCartonKg: 20, grossWeightPerCartonKg: 18 })
-    expect(errors.some((e) => e.includes('净重'))).toBe(true)
+    expect(errors.some((e) => e.includes(translate('zh', 'cbm.errNetGtGross')))).toBe(true)
   })
   it('托盘数量为正但尺寸为负被拦截', () => {
     const errors = validateCartonCbmInput({ ...base, palletQty: 10, palletLengthCm: -1 })
-    expect(errors.some((e) => e.includes('托盘长'))).toBe(true)
+    expect(errors.some((e) => e.includes(translate('zh', 'cbm.len')))).toBe(true)
   })
 })
