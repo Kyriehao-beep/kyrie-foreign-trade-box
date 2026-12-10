@@ -2,11 +2,13 @@
 
 面向中国外贸业务员、SOHO 卖家和中小企业的本地优先制单与效率工具。
 
+**线上地址**：https://kyriehao-beep.github.io/kyrie-foreign-trade-box/ （GitHub Pages，`gh-pages` 分支）
+
 ## 本地运行
 
 ```bash
-pnpm install
-pnpm dev
+npm install
+npm run dev
 ```
 
 完整验证：
@@ -79,3 +81,18 @@ pnpm build:edgeone
 - 汇率接口失败时使用明确标记日期的静态参考表。
 
 部署和首次上线步骤见 [`docs/deployment/edgeone-launch-runbook.md`](docs/deployment/edgeone-launch-runbook.md)。
+
+## 部署到 GitHub Pages
+
+源码在 `main`，构建产物在 `gh-pages`（Pages 指向该分支根目录，`build_type: legacy`）。
+
+```bash
+git push origin main      # 1. 推源码
+npm run build             # 2. 构建到 dist/client（含 404.html 的 SPA 回退壳）
+node /tmp/deploy-api.mjs  # 3. 用 Git Data API 把 dist/client 推到 gh-pages
+gh api -X POST "repos/Kyriehao-beep/kyrie-foreign-trade-box/pages/builds"  # 4. 触发 Pages 构建
+```
+
+- 只推构建产物，`gh-pages` 不需要源码；换机器时重建 `/tmp/deploy-api.mjs` 即可（逻辑见脚本注释）。
+- 子路径部署，`vite.config.ts` 的 `base` 与 `public/404.html` 的 `pathSegmentsToKeep` 必须都是 1 层。
+- `index.html` 里的 `og:url` / `og:image` 是绝对地址，换域名时要同步改。
